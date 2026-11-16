@@ -1,0 +1,11 @@
+# Whitelist: only the tool's code is published. Never game data (BIN, ASSETS, fonts, dumps).
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/DS_Trad.pyw
+!/DS Trad.bat
+!/python/
+/python/*
+!/python/*.py
+__pycache__/

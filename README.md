@@ -1,0 +1,182 @@
+# DS Trad 1.1.3: Dark Savior (Saturn, US) translation tool
+
+DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits). It writes a translated disc image in `out\`.
+
+## Requirements and start
+
+- Python 3.8 or newer, with tkinter (included in the Windows installer).
+- Pillow: `pip install pillow`.
+- Start with `DS Trad.bat` (shows the errors) or double-click `DS_Trad.pyw` (no console).
+
+## Folder contents
+
+    DS Trad.bat          starts the interface
+    DS_Trad.pyw          same, without console
+    python\              the code of the tool (dstrad.py is the command line)
+    ASSETS\              your translation project: everything you edit
+    out\                 the translated ROM (created by GENERATE)
+    ds_trad_session.json remembered session (last file, window size, dump paths)
+
+`ASSETS\` contains:
+
+    script\              dialogues: PROGRAM.507 / 508 / 509 / 517 .json
+    misc.json            names, items, equipment, places, options, Yes / No of the dialogues
+    main_menu.json       save screen
+    sound_test.json      Sound Test screen
+    mini_game.json       hidden mini-game texts
+    charset.json         letters of the 15 reassignable slots (see "Letters")
+    fonts_script.png     dialogue font (8x15)
+    fonts_menus.png      small font (8x12), messages starting with {0D}
+    fonts_saves.png      main menu font (12x16)
+    fonts_soundtest.png  Sound Test font (16x16)
+    title\               title screen images
+    intro\               graphic texts of the introduction
+    legend\              legend told over the frescoes, with legend_timing.json (display times)
+    fight\               WINNER, fight inscriptions, results screen, CAPTURE CHANCE
+    gameover\            Game Over screen
+    minigame\            title image of the hidden mini-game
+    names\               names under the portraits of the VS screen
+
+There is no reference folder: the reference disc is rebuilt in memory from your dumps each time it is needed.
+
+## Dumps
+
+Put the BIN tracks in the tool folder with these exact names (`.cue` files are ignored), or choose them anywhere in EXTRACT FROM...:
+
+| Dumps | Reference disc |
+|---|---|
+| `Dark Savior (USA) (Track 1).bin` + `Dark Savior (Japan) (Track 1).bin` + `Dark Savior (Japan) (Track 2).bin` | **uncensored** (recommended) |
+| `Dark Savior (USA) (Track 1).bin` + `Dark Savior (USA) (Track 2).bin` (command line) | **original US** |
+| `Dark Savior (USA) (Track 1).bin` only (interface) | **US only**, no audio track. Fill the US Track 2 field to keep the US audio. |
+
+The uncensored version takes from the Japanese dump: the cigarette pack, the Japanese music, the bar scenery (posters, bottles, neon signs, graffiti, Star of David), the characters (Bunnies, wagon boss and its skull, female warrior, demon woman, schoolgirl) with their Japanese palettes, and the fight portraits of the wagon boss and of the schoolgirl.
+
+## Workflow
+
+1. **EXTRACT FROM...** (MISC tab, or `python python\dstrad.py extract`): builds the reference disc in memory and creates the missing files in `ASSETS\`. Translations already entered are kept. You can run it again at any time, for example after an update of the tool.
+2. Translate in `ASSETS\`: the `traduction` field of the JSON files, and the PNG images. Use the interface or any editor.
+3. **GENERATE** (MISC tab, or `python python\dstrad.py generate`): applies the project and writes `out\Dark Savior Translated.cue` with track 1 and, when the dumps have a track 2, track 2. The `out\` folder is self-contained (emulator or SD card).
+
+To check without writing a ROM: `python python\dstrad.py check`.
+To change the reference mode (for example after adding the Japanese dumps), run EXTRACT FROM... again. Translations are kept.
+
+The ROM is written through a `.tmp` file and then renamed. If the BIN is open in the emulator, the write fails cleanly: close the game and run again. An error at any step writes no ROM at all, so always read the end of the log.
+
+## Log
+
+Each line starts with `[OK]`, `[WARNING]` (the ROM is generated, but something deserves a look) or `[ERROR]` (nothing is written). A JSON error gives the file, line, column and an excerpt. The memory section tells how much room is used and available in each zone.
+
+## Texts
+
+### Syntax
+
+| In the JSON | Meaning |
+|---|---|
+| `\n` | line break |
+| `{NOM:xx}` | inserts text no. xx (hexadecimal) of `misc.json` (`{NOM:02}` = Garian) |
+| `{02}` / `{02}{07}` | wait for the button, then a new page (keeping the speaker) |
+| `{09}{xx}` | variable number |
+| `{03}` / `{10}` | item name / price |
+| `{13}{xx}` | pause of duration xx |
+| `{0D}` | switches to the small font (system messages, Snakebird menu) |
+| `{XX}` | any other code: copy it as it is |
+
+Characters: A-Z a-z 0-9, space and `. , ! ? ' ( ) - " # + : ; = ° $ % & * / < >`, plus the letters of `charset.json`. The JSON field names (`traduction`, `original`, `note`, `textes`, `messages`, `choix`...) and the `{NOM:xx}` code are part of the file format: keep them.
+
+System messages are duplicated in the 4 dialogue banks: translating one is enough, identical untranslated copies take the translation.
+
+### Limits
+
+Each text has a fixed room in the ROM. A text too long for its place is moved to free space automatically, and the log says so. Keep these in mind:
+
+- **Dialogues**: a page is 4 lines. The preview shows the 5th line in red (outside the box).
+- **`misc.json`**: descriptions have a narrow column (about 11 characters). `{0F}` in an item name is a line break in the menu: keep it. Yes / No and the `:` after a speaker's name are in the `choix` list at the end of the file.
+- **`main_menu.json`**: `{I}` to `{V}` are Roman numerals of "Parallel": keep them.
+- **`sound_test.json`**: the strings "0" to "9" are the counter: do not translate them.
+- **`mini_game.json`**: the font has no accents, they are removed automatically (é becomes e). `\n` is not allowed in the small texts 11 to 17. Keep `%3d/%3d` in "Check".
+
+### Dialogue preview
+
+The TEXTS tab shows the entry under the cursor as it will appear in the dialogue box, without touching the ROM. Enter the speaker in the "Speaker" field (a name or a `misc.json` number; empty for no speaker). The orange dotted line is the recommended edge: beyond it you get a `[WARNING]`, and after the screen edge the text is red. Variables are shown with fixed values (`{09}` = 999, `{03}` = Objet, `{10}` = 9999).
+
+## Fonts and letters
+
+The game has no accents. A letter takes the place of a symbol the game never displays: there are **15 such slots** (2E `$`, 30 `&`, 3C `<`, 3E `>`, 40 `@`, 5B-60 `[ \ ] ^ _` and the backtick, 7B-7E `{ | } ~`). By default they hold the French letters: é è ê ë à ç, ô ù î û, and â in the dialogues only. **Any slot can take another letter**, for example for Spanish (á é í ó ú ñ ü ¿ ¡).
+
+`ASSETS\charset.json` has one line per slot:
+
+    "2E": {"char": "¿", "base": "?", "fonts": ["script", "menus", "saves", "soundtest"]}
+
+- `char`: the letter you type in the texts (empty = unused). Never the same letter in two slots.
+- `base`: the original letter whose drawing pre-fills the cell.
+- `fonts`: `script` (dialogues), `menus` (`{0D}` messages), `saves` (main menu), `soundtest`.
+
+To add a letter: set it in the FONTS tab (or in `charset.json`), run EXTRACT FROM..., draw the letter in the font sheet (or use "Import PNG..." in the FONTS tab), then GENERATE. The log line `fonts_script.png: N glyph(s) modified` confirms it.
+
+Font sheets are at 1 image pixel = 1 game pixel, with a transparent background, 16 cells per row. The dark blue zone to the right of a glyph sets its width: draw it from the first column after the letter. Do not change the size of a sheet.
+
+## Images
+
+Every image goes through the same checks:
+
+1. **Size**: the PNG must have exactly the expected size (1 image pixel = 1 game pixel). A zoomed or resized image is refused with a message.
+2. **Colors**: each pixel takes the nearest color of the original palette. The log says how many pixels were changed.
+3. **Room**: if the image does not fit in its original room, the tool simplifies it automatically and puts the simplified version in the ROM. Your PNG is never modified and no extra file is created.
+
+Delete a PNG to keep the original image. The transparent background is the color of index 0 in the palette.
+
+Some notes per family:
+
+- **title\\**: fixed height of 24 pixels, width a multiple of 8. The game centers the images. `title_15_START_MENU.png` separates the START of the menu from "PRESS START BUTTON"; deleting it restores the original.
+- **intro\\**: fixed dimensions. The credits present in the 4 banks come from a single PNG. Colors are approximate.
+- **legend\\**: the story of Bilano, which is in images, not text. 256 pixels wide, the height of the original. The images of a block must stay in order. Display times are in `legend_timing.json` (must be valid JSON, see the log if it is not).
+- **fight\\**: the fight inscriptions (FIGHT, READY, GO!, K.O., W.K.O., CAPTURED) and CAPTURE CHANCE. `fight_02_RESULTS_SCREEN.png` is the results screen as drawn on screen: BONUS, the words, TOTAL and the digits. Deleting it restores the original layout.
+- **gameover\\**: 672 x 232 pixels, "Garian has been vanquished." and GAME OVER in one image.
+- **minigame\\**: 256 x 128 pixels, 256 colors. Black is a real color here, not a transparency.
+- **names\\**: 80 x 16 pixels, 4 colors. Each name is replaced everywhere it appears (the log lists the places). There is no room limit.
+
+## Interface
+
+Start with `DS Trad.bat`. Three tabs:
+
+- **TEXTS**: choose a JSON file in the list. Each entry shows the `original` (protected), the `traduction` and the `note` (editable). Search with Ctrl+F. SAVE (Ctrl+S) writes the file; Auto Save does it every 5 seconds. If the file was changed by another program, SAVE asks before overwriting.
+- **FONTS**: click a cell of a font sheet to give its slot a letter, import or export a glyph as PNG, or copy the original glyph of the game into the cell.
+- **MISC**: EXTRACT FROM... (choose the dumps), the xdelta patch location, and "Open dstrad folder".
+
+The interface remembers the last file, the window size and the dump paths in `ds_trad_session.json`.
+
+### xdelta patch (optional)
+
+If a location is set in MISC, GENERATE also creates an `.xdelta` patch from the original US track 1 to your translated track 1, and checks it. The patch works **only on `Dark Savior (USA) (Track 1).bin`**: it does not work on the PAL ROM.
+
+## Command line
+
+    python python\dstrad.py extract
+    python python\dstrad.py generate
+    python python\dstrad.py check
+
+`check` does everything except writing the ROM. Run the commands from the tool folder.
+
+Detailed commands (explicit paths, no session file):
+
+    python python\dstrad.py export <track1.bin> <project_folder>
+    python python\dstrad.py import <track1.bin> <project_folder> <translated_track1.bin> [--jp <JP_track1.bin>] [--jp-audio <JP_track2.bin>]
+
+`--jp` restores the cigarette pack (inventory icon and Japanese maps) from the Japanese track 1; `--jp-audio` (needs `--jp`) points the music to the Japanese audio track. `import` is the old detailed command: GENERATE builds the full uncensored reference.
+
+## Code (`python\`)
+
+    dstrad.py      command line
+    socle.py       disc image, game compression, characters
+    projet.py      log, JSON reading with clear errors
+    textes.py      text sources (dialogues, misc, main menu, Sound Test, mini-game)
+    polices.py     font engine and the 4 fonts
+    charset.py     the 15 reassignable slots
+    fontgui.py     FONTS tab
+    images.py      image families
+    memoire.py     ROM in memory and placement of what overflows
+    reference.py   reference disc built in memory
+    commandes.py   EXTRACT and GENERATE sequences
+    apercu.py      dialogue preview
+    gui.py         interface
+    xdelta.py      xdelta patch
