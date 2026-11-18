@@ -30,7 +30,7 @@ from . import projet as P
 from . import reference as R
 from .projet import Erreur
 
-TITRE = 'DS Trad 1.1.3'
+TITRE = 'DS Trad 1.1.4'
 SESSION = 'ds_trad_session.json'
 JSON_FIXES = ['misc.json', 'mini_game.json', 'main_menu.json', 'sound_test.json']
 SECTIONS = ('textes', 'messages', 'choix')

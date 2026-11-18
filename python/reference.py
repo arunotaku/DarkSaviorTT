@@ -5,8 +5,8 @@ nothing is written to a "reference" folder any more.
 
 Two modes, depending on the dumps given (or present in the tool folder):
   - US + JP (tracks 1 and 2 of both versions): uncensored version. US base, with from the Japanese
-    version: cigarette pack (icon + 3D model), music, scenery (posters, bottles, neon signs, Star of
-    David), characters (Bunnies, wagon boss, female warrior, demon woman) and their palettes;
+    version: cigarette pack (icon + 3D model), music, scenery (posters, bottles, neon signs, J.City,
+    Star of David), characters (Bunnies, wagon boss, female warrior, demon woman) and their palettes;
   - US only (original US version, or track 1 alone from the GUI): no modification.
 Any .cue files are ignored: only the .bin names matter.
 """
@@ -185,6 +185,11 @@ CARTES_JP = {
     30: 'town, other time (bar, posters)',
     56: 'town, other time (bar, posters)',
     78: 'town, other time (bar, posters)',
+    27: 'J.City (neon signs)',
+    50: 'J.City (neon signs, posters)',
+    67: 'J.City (wall reliefs)',
+    69: 'J.City, other time (neon signs)',
+    107: 'J.City, variant (neon signs)',
     46: 'Star of David',
     48: 'Star of David',
     51: 'Star of David',

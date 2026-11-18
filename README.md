@@ -1,4 +1,4 @@
-# DS Trad 1.1.3: Dark Savior (Saturn, US) translation tool
+# DS Trad 1.1.4: Dark Savior (Saturn, US) translation tool
 
 DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits). It writes a translated disc image in `out\`.
 
@@ -49,7 +49,7 @@ Put the BIN tracks in the tool folder with these exact names (`.cue` files are i
 | `Dark Savior (USA) (Track 1).bin` + `Dark Savior (USA) (Track 2).bin` (command line) | **original US** |
 | `Dark Savior (USA) (Track 1).bin` only (interface) | **US only**, no audio track. Fill the US Track 2 field to keep the US audio. |
 
-The uncensored version takes from the Japanese dump: the cigarette pack, the Japanese music, the bar scenery (posters, bottles, neon signs, graffiti, Star of David), the characters (Bunnies, wagon boss and its skull, female warrior, demon woman, schoolgirl) with their Japanese palettes, and the fight portraits of the wagon boss and of the schoolgirl.
+The uncensored version takes from the Japanese dump: the cigarette pack, the Japanese music, the bar scenery (posters, bottles, neon signs, graffiti, Star of David), the J.City neon signs, the characters (Bunnies, wagon boss and its skull, female warrior, demon woman, schoolgirl) with their Japanese palettes, and the fight portraits of the wagon boss and of the schoolgirl.
 
 ## Workflow
 
