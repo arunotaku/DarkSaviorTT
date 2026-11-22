@@ -368,6 +368,13 @@ PALETTE_SAUVEGARDES = [(0, 0, 0), (70, 70, 70), (255, 255, 255), (220, 200, 0), 
                        (120, 60, 0), (0, 120, 60), (60, 0, 120), (250, 150, 50), (50, 150, 250),
                        (150, 250, 50)]
 
+# End credits (PROGRAM.505): approximate colors read on a screenshot (the palette is not in the file):
+# dark green at the top of the letters (9), pale green at the bottom (1), 10-13 smoothing, 14 outline.
+PALETTE_GENERIQUE = [(0, 0, 0), (200, 248, 200), (176, 232, 176), (120, 190, 120), (160, 220, 160),
+                     (144, 210, 144), (88, 150, 88), (136, 200, 136), (72, 132, 72), (56, 112, 56),
+                     (96, 150, 120), (110, 170, 130), (124, 182, 140), (140, 196, 150), (16, 24, 16),
+                     (240, 240, 240)]
+
 POLICES = [
     # Dialogues, PROGRAM.004 (RAM descriptor 0x2A7788): 8x15, 1 bit/pixel, codes 0x21..0x83
     Police('fonts_script.png', M.P004, 'Dialogs', 0x21, 99, 8, 15, 8, Lignes1bpp(), Direct(0x15C8A),
@@ -388,7 +395,16 @@ POLICES = [
     Police('fonts_soundtest.png', 'D_SAVIOR/PROGRAM.439', 'Sound Test', 0x20, 0x80, 16, 16, 4, Lignes4bpp(),
            Compresse('439 font', 0xD6D8), LargeursMots32(0x2B52C), Gris(), ACCENTS, marge=1,
            montre_caractere=True, sans_marqueur='inchangee'),
+    # End credits, PROGRAM.505 (RAM 0x06090000): codes 0x07..0x103 = glyphs 0..252, 24x24, 4 bits/pixel
+    # by columns, at 0xB710; one width byte per code at 0x1D4C9 + code (on-screen advance = width - 2).
+    # Three alphabets (large 07-4E, small italic 6F-BD, medium BE-104) and kana (4F-6E). Code 0x104
+    # (medium "-") overlaps the width table: not in the sheet. No accent slot (no unused cell).
+    Police('fonts_credits.png', 'D_SAVIOR/PROGRAM.505', 'End Credits', 0x07, 0xFD, 24, 24, 3, Colonnes4bpp(),
+           Direct(0xB710), LargeursOctets(0x1D4D0), Palette(PALETTE_GENERIQUE), {}, sans_marqueur='inchangee',
+           legende=[(0, 'background'), (9, 'top'), (3, 'middle'), (1, 'bottom'), (12, 'smoothing'),
+                    (14, 'outline'), (-1, 'beyond width')]),
 ]
+POLICE_GENERIQUE = POLICES[-1]
 
 
 # ---------------------------------------------------------------------------- steps
@@ -402,7 +418,7 @@ def exporter(rom, projet, j):
                  f'(old file kept as {pol.png[:-4]}_old_zoom.png)')
         if not os.path.exists(path):
             exporter_png(pol, data, path)
-            j.ok(f'{pol.png} created ({pol.titre} font; {lettres} pre-filled, to be drawn)')
+            j.ok(f'{pol.png} created ({pol.titre} font' + (f'; {lettres} pre-filled, to be drawn)' if lettres else ')'))
         else:
             faits = completer_png(pol, data, path)
             if faits:

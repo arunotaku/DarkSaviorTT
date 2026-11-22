@@ -16,6 +16,7 @@ text <-> codes conversion, specific to the font that displays them.
   Menu principal   main_menu.json            PROGRAM.506
   Sound Test       sound_test.json           PROGRAM.439
   Mini-game        mini_game.json            PROGRAM.495 (hidden mini-game)
+  End credits      script/PROGRAM.505.json   PROGRAM.505 (staff roll, all Parallels)
 """
 import os
 import re
@@ -813,5 +814,214 @@ class MiniJeu(SourceTexte):
         return True
 
 
+# ============================================================================
+# End credits (staff roll): PROGRAM.505
+# ============================================================================
+# Loaded at 0x06090000 (script native 0x0027D916), same file for every Parallel. Lines from 0x8CB4:
+# [n][n 16-bit words][0x0000], found by their number (0x06091508 walks the list): the number of lines
+# must not change, and they must stay before 0xB70E (the font follows). Line 0 is not text (3 values).
+# Codes: 0x0001 n = space of n pixels, 0x0002 n = n pixels back (kerning), 0x0003-0x0006 = display
+# switches (no width), from 0x0007 = glyph no. (code - 7) of the 24x24 font at 0xB710 (fonts_credits.png),
+# width = byte 0x1D4C9 + code, on-screen advance = width - 2 (0x06091594 measures the line).
+# The font holds three alphabets (large, small italic, medium) and kana.
+
+FICHIER_505 = 'D_SAVIOR/PROGRAM.505'
+GEN_DEBUT, GEN_FIN = 0x8CB4, 0xB70E          # lines; 0xB70E: 0x0009 kept
+GEN_LARGEURS = 0x1D4C9                       # + code
+GEN_ECRAN = 352                              # widest original line: 340 px
+GEN_PONCT = '()/:©「」,.-'
+GEN_PONCT_MOYEN = "()/:©',.-"
+# (tag, first code, end code, digits, A-Z then a-z, punctuation, default space in pixels)
+GEN_JEUX = [('LARGE', 0x07, 0x4F, 0x07, 0x11, (0x45, GEN_PONCT), 12),
+            ('SMALL', 0x6F, 0xBE, 0x6F, 0x79, (0xAD, GEN_PONCT), 8),
+            ('MEDIUM', 0xBE, 0x105, 0xBE, 0xC8, (0xFC, GEN_PONCT_MOYEN), 8)]
+GEN_CAR = {}                                 # code -> (alphabet, letter)
+for _t, _a, _b, _ch, _l, (_p, _s), _e in GEN_JEUX:
+    for _i in range(10):
+        GEN_CAR[_ch + _i] = (_t, str(_i))
+    for _i in range(26):
+        GEN_CAR[_l + _i] = (_t, chr(65 + _i))
+        GEN_CAR[_l + 26 + _i] = (_t, chr(97 + _i))
+    for _i, _c in enumerate(_s):
+        GEN_CAR[_p + _i] = (_t, _c)
+GEN_REV = {}                                 # alphabet -> {letter: code}
+for _c, (_t, _l) in GEN_CAR.items():
+    GEN_REV.setdefault(_t, {})[_l] = _c
+GEN_ESPACE = {t: e for t, _a, _b, _c, _l, _p, e in GEN_JEUX}
+GEN_AIDE = ('One entry = one line of the credits (no line break). {LARGE}, {SMALL}, {MEDIUM}: alphabet of the '
+            'letters that follow (LARGE at the start of each line); a space is the usual space of the alphabet. '
+            '{+n}: space of n pixels, {-n}: n pixels back (kerning, optional). {03}-{06}: display codes of the '
+            'game (keep them around the same words). {XX}: other glyph of fonts_credits.png (kana; {67}-{6E} = '
+            'T R U E M O I S of the song title "TRUE MEMORIES"). '
+            'Accents are replaced by the base letter (the credits font has none). Lines are centered; '
+            f'the widest English line is 340 pixels, at most {GEN_ECRAN}.')
+
+
+def gen_lire(data):
+    """[[16-bit words of each line]] of PROGRAM.505, including line 0."""
+    out, p = [], GEN_DEBUT
+    while p < GEN_FIN:
+        n = struct.unpack('>H', data[p:p + 2])[0]
+        out.append(list(struct.unpack('>%dH' % n, data[p + 2:p + 2 + 2 * n])))
+        p += 2 * n + 4
+    if p != GEN_FIN or data[GEN_FIN:GEN_FIN + 2] != b'\x00\x09':
+        raise Erreur(f'{FICHIER_505}: unexpected credits table (is the reference the original US dump?)')
+    return out
+
+
+def gen_construire(lignes):
+    return b''.join(struct.pack('>%dH' % (len(l) + 2), len(l), *l, 0) for l in lignes)
+
+
+def _gen_code(c):
+    return '{%02X}' % c if c < 0x100 else '{%03X}' % c
+
+
+def gen_vers_texte(ws):
+    out, cur, j = [], 'LARGE', 0
+    while j < len(ws):
+        c = ws[j]
+        if c in (1, 2) and j + 1 < len(ws):
+            n = ws[j + 1]
+            j += 2
+            out.append(' ' if c == 1 and n == GEN_ESPACE[cur] else ('{+%d}' if c == 1 else '{-%d}') % n)
+            continue
+        j += 1
+        if c in GEN_CAR:
+            t, l = GEN_CAR[c]
+            if t != cur:
+                out.append('{%s}' % t)
+                cur = t
+            out.append(l)
+        else:
+            out.append(_gen_code(c))
+    return ''.join(out)
+
+
+_TOK_GEN = re.compile(r'\{(LARGE|SMALL|MEDIUM)\}|\{\+(\d+)\}|\{-(\d+)\}|\{([0-9A-Fa-f]{2,3})\}|(.)', re.S)
+
+
+def gen_depuis_texte(s):
+    """JSON text -> (16-bit words, accents replaced?)."""
+    out, cur, accents = [], 'LARGE', False
+    for m in _TOK_GEN.finditer(s):
+        tag, plus, moins, hx, ch = m.groups()
+        if tag:
+            cur = tag
+        elif plus:
+            out += [1, int(plus)]
+        elif moins:
+            out += [2, int(moins)]
+        elif hx:
+            c = int(hx, 16)
+            if not 1 <= c <= 0x104:
+                raise ValueError(f'unknown code {{{hx}}}')
+            out.append(c)
+        elif ch == ' ':
+            out += [1, GEN_ESPACE[cur]]
+        elif ch == '\n':
+            raise ValueError('no line break: one entry = one line of the credits')
+        else:
+            c = GEN_REV[cur].get(ch)
+            if c is None:
+                base = mj_sans_accents(ch)
+                c = GEN_REV[cur].get(base) if len(base) == 1 else None
+                if c is None:
+                    raise ValueError(f'Character missing from the {cur} alphabet of the credits: {ch!r}')
+                accents = True
+            out.append(c)
+    if any(v > 0xFFFF for v in out):
+        raise ValueError('value too large in {+n} / {-n}')
+    return out, accents
+
+
+def gen_largeur(ws, largeurs):
+    """Width in pixels of a line (as measured by the game, 0x06091594). largeurs: {code: width}."""
+    w, j = 0, 0
+    while j < len(ws):
+        c = ws[j]
+        if c in (1, 2) and j + 1 < len(ws):
+            w += ws[j + 1] if c == 1 else -ws[j + 1]
+            j += 2
+            continue
+        if c > 6:
+            w += largeurs.get(c, 0) - 2
+        j += 1
+    return max(0, w + 2)
+
+
+class Generique(SourceTexte):
+    titre = 'End credits (script/PROGRAM.505.json)'
+    json = P.SCRIPT + '/PROGRAM.505.json'
+    cle = 'messages'
+
+    def lire_reference(self, rom):
+        d = rom.original(FICHIER_505)
+        lignes = gen_lire(d)
+        self.ligne0, self.originaux = lignes[0], lignes[1:]
+        self.largeurs = {c: d[GEN_LARGEURS + c] for c in range(7, 0x105)}
+
+    def exporter(self, projet, journal):
+        os.makedirs(P.chemin(projet, P.SCRIPT), exist_ok=True)
+        path = self.chemin(projet)
+        old = P.anciennes(path, 'messages')
+        out, nchg = [], 0
+        for i, ws in enumerate(self.originaux, 1):
+            orig = gen_vers_texte(ws)
+            e = {'id': i, 'original': orig, 'traduction': '', 'note': ''}
+            if i in old:
+                e['traduction'] = old[i].get('traduction', '')
+                e['note'] = old[i].get('note', '')
+                if old[i].get('original') not in (None, orig):
+                    e['note'] = _note_modifiee(e); nchg += 1
+            out.append(e)
+        P.ecrire_json(path, {'fichier': FICHIER_505 + ' (end credits, all Parallels)', 'aide': GEN_AIDE,
+                             'messages': out})
+        journal.ok(f'{self.json}: {len(out)} lines' + (f' (originals changed: {nchg})' if nchg else ''))
+
+    def charger(self, projet, journal):
+        liste = self._lire(projet)
+        self.present = liste is not None
+        self.entrees, self.ntr = list(self.originaux), 0
+        if liste is None:
+            journal.info(f'{self.json} missing: original credits (run EXTRACT FROM... to create it)')
+            return
+        self._verifier_nombre(liste, len(self.originaux))
+        accents = False
+        for k, e in enumerate(liste):
+            t = P.traduction(e)
+            if t is None:
+                continue
+            try:
+                ws, a = gen_depuis_texte(t)
+                w = gen_largeur(ws, self.largeurs)
+                if w > GEN_ECRAN:
+                    raise ValueError(f'line {w} pixels wide, at most {GEN_ECRAN}: shorten it')
+            except ValueError as ex:
+                journal.attention(f'{self.json} #{e["id"]}: {ex} — line left in English')
+                continue
+            self.entrees[k] = ws
+            self.ntr += 1
+            accents = accents or a
+        journal.ok(f'{self.ntr} lines translated')
+        if accents:
+            journal.info('Accents replaced by the base letter (the credits font has none).')
+
+    def preparer(self, rom, mem, journal):
+        if not self.ntr:
+            return True
+        blob = gen_construire([self.ligne0] + self.entrees)
+        place = GEN_FIN - GEN_DEBUT
+        if len(blob) > place:
+            journal.erreur(f'{self.json}: credits too long, over by {octets(len(blob) - place)} bytes '
+                           f'(2 bytes per letter, 4 per space, {{+n}} or {{-n}}, 4 per line; the English text '
+                           f'fills its room). Shorten, or remove {{-n}} / {{+n}} codes (kerning, 4 bytes each, '
+                           f'3,572 bytes in the original lines, mostly in the names).')
+            return False
+        rom.ecrire(FICHIER_505, GEN_DEBUT, blob + bytes(place - len(blob)), self.titre)
+        mem.noter('PROGRAM.505: credits', len(blob), place)
+        return True
+
+
 def toutes():
-    return [Dialogues(), Misc(), MenuPrincipal(), SoundTest(), MiniJeu()]
+    return [Dialogues(), Misc(), MenuPrincipal(), SoundTest(), MiniJeu(), Generique()]

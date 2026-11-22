@@ -128,7 +128,9 @@ def appliquer(projet, journal=None):
     S.ACCENT_CODES.clear()
     S.ACCENT_CODES.update(c for c in SLOTS if slots[c]['char'])
     for pol in PO.POLICES:
-        cle = FONTS[pol.png]
+        cle = FONTS.get(pol.png)
+        if cle is None:                                     # end credits: own codes, no slot
+            continue
         pol.accents = {c: (slots[c]['char'], slots[c]['base']) for c in SLOTS
                        if slots[c]['char'] and cle in slots[c]['fonts']}
     S.MP_REFUSES.clear()

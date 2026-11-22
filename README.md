@@ -1,4 +1,4 @@
-# DS Trad 1.1.4: Dark Savior (Saturn, US) translation tool
+# DS Trad 1.1.5: Dark Savior (Saturn, US) translation tool
 
 DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits). It writes a translated disc image in `out\`.
 
@@ -19,7 +19,7 @@ DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Soun
 
 `ASSETS\` contains:
 
-    script\              dialogues: PROGRAM.507 / 508 / 509 / 517 .json
+    script\              dialogues: PROGRAM.507 / 508 / 509 / 517 .json; end credits: PROGRAM.505.json
     misc.json            names, items, equipment, places, options, Yes / No of the dialogues
     main_menu.json       save screen
     sound_test.json      Sound Test screen
@@ -29,6 +29,7 @@ DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Soun
     fonts_menus.png      small font (8x12), messages starting with {0D}
     fonts_saves.png      main menu font (12x16)
     fonts_soundtest.png  Sound Test font (16x16)
+    fonts_credits.png    end credits font (24x24, three alphabets and kana)
     title\               title screen images
     intro\               graphic texts of the introduction
     legend\              legend told over the frescoes, with legend_timing.json (display times)
@@ -94,6 +95,23 @@ Each text has a fixed room in the ROM. A text too long for its place is moved to
 - **`main_menu.json`**: `{I}` to `{V}` are Roman numerals of "Parallel": keep them.
 - **`sound_test.json`**: the strings "0" to "9" are the counter: do not translate them.
 - **`mini_game.json`**: the font has no accents, they are removed automatically (é becomes e). `\n` is not allowed in the small texts 11 to 17. Keep `%3d/%3d` in "Check".
+- **`script\PROGRAM.505.json`** (end credits): see below.
+
+### End credits (`script\PROGRAM.505.json`)
+
+One file for the credits of every Parallel (PROGRAM.505, US version). One entry = one line of the credits, centered on the screen; no `\n`. The number of lines cannot change.
+
+| In the JSON | Meaning |
+|---|---|
+| `{LARGE}` `{SMALL}` `{MEDIUM}` | alphabet of the letters that follow (`{LARGE}` at the start of each line): large letters (names), small italic (job titles), medium (company names) |
+| space | the usual space of the current alphabet |
+| `{+n}` / `{-n}` | space of n pixels / n pixels back (kerning). Optional in a translation |
+| `{03}`...`{04}`, `{05}`...`{06}` | display codes of the game around job titles and unit names: keep them |
+| `{XX}` | any other glyph of `fonts_credits.png` (kana, `{67}`-`{6E}` = the letters of the song title "TRUE MEMORIES") |
+
+Characters in each alphabet: A-Z a-z 0-9 and `( ) / : © , . -` (plus `「 」` in large and small, `'` in medium). The credits font has no accents: they are replaced by the base letter (é becomes e), with an info line. A line is at most 352 pixels wide (the widest English line is 340): a wider line stays in English, with a `[WARNING]`. The preview shows the line with the colors of `fonts_credits.png` and its width.
+
+Room: the English text fills its room in PROGRAM.505 (2 bytes per letter, 4 per space or `{+n}` / `{-n}`, 4 per line). If GENERATE reports "credits too long", shorten, or remove `{-n}` / `{+n}` codes: the original lines have 3,572 bytes of them, mostly in the names.
 
 ### Dialogue preview
 
@@ -112,6 +130,8 @@ The game has no accents. A letter takes the place of a symbol the game never dis
 - `fonts`: `script` (dialogues), `menus` (`{0D}` messages), `saves` (main menu), `soundtest`.
 
 To add a letter: set it in the FONTS tab (or in `charset.json`), run EXTRACT FROM..., draw the letter in the font sheet (or use "Import PNG..." in the FONTS tab), then GENERATE. The log line `fonts_script.png: N glyph(s) modified` confirms it.
+
+`fonts_credits.png` (end credits) has no slot: its codes are its own (see "End credits"), and every cell can be redrawn. Colors 1 (bottom, pale green) to 9 (top, dark green), 10-13 smoothing, 14 outline; the on-screen colors are approximate (the palette is not in the file). Code 104 (medium `-`) is not in the sheet.
 
 Font sheets are at 1 image pixel = 1 game pixel, with a transparent background, 16 cells per row. The dark blue zone to the right of a glyph sets its width: draw it from the first column after the letter. Do not change the size of a sheet.
 
@@ -140,7 +160,7 @@ Some notes per family:
 Start with `DS Trad.bat`. Three tabs:
 
 - **TEXTS**: choose a JSON file in the list. Each entry shows the `original` (protected), the `traduction` and the `note` (editable). Search with Ctrl+F. SAVE (Ctrl+S) writes the file; Auto Save does it every 5 seconds. If the file was changed by another program, SAVE asks before overwriting.
-- **FONTS**: click a cell of a font sheet to give its slot a letter, import or export a glyph as PNG, or copy the original glyph of the game into the cell.
+- **FONTS**: click a cell of a font sheet to give its slot a letter, import or export a glyph as PNG, or copy the original glyph of the game into the cell. The End Credits sheet is shown at half zoom and scrolls (mouse wheel).
 - **MISC**: EXTRACT FROM... (choose the dumps), the xdelta patch location, and "Open dstrad folder".
 
 The interface remembers the last file, the window size and the dump paths in `ds_trad_session.json`.
@@ -169,8 +189,8 @@ Detailed commands (explicit paths, no session file):
     dstrad.py      command line
     socle.py       disc image, game compression, characters
     projet.py      log, JSON reading with clear errors
-    textes.py      text sources (dialogues, misc, main menu, Sound Test, mini-game)
-    polices.py     font engine and the 4 fonts
+    textes.py      text sources (dialogues, misc, main menu, Sound Test, mini-game, end credits)
+    polices.py     font engine and the 5 fonts
     charset.py     the 15 reassignable slots
     fontgui.py     FONTS tab
     images.py      image families

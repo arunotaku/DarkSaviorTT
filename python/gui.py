@@ -28,13 +28,15 @@ from . import charset, commandes, fontgui
 from . import polices as PO
 from . import projet as P
 from . import reference as R
+from . import textes as T
 from .projet import Erreur
 
-TITRE = 'DS Trad 1.1.4'
+TITRE = 'DS Trad 1.1.5'
 SESSION = 'ds_trad_session.json'
 JSON_FIXES = ['misc.json', 'mini_game.json', 'main_menu.json', 'sound_test.json']
 SECTIONS = ('textes', 'messages', 'choix')
 BANQUES_DIALOGUE = ('script',)
+JSON_GENERIQUE = 'script/PROGRAM.505.json'     # end credits: own preview, not a dialogue
 ZOOM_APERCU = 2
 CROP = (146, 228)                       # rows of the 320 x 240 screen shown in the dialogue preview
 NOM_XDELTA = 'Dark Savior Translated.xdelta'
@@ -149,6 +151,58 @@ class Apercu:
             extra.append(('{0D}: small 8x12 font (menu position not checked)', DIM))
         res[-1][1].extend(extra)
         return res
+
+    def generique(self, texte):
+        """One line of the end credits, centered on the screen, with the colors of fonts_credits.png."""
+        from PIL import Image
+        pol = PO.POLICE_GENERIQUE
+        path = os.path.join(self.assets, pol.png)
+        try:
+            mt = os.path.getmtime(path)
+        except OSError:
+            raise Erreur(f'{pol.png} missing from the project (run EXTRACT FROM... again)')
+        c = self.fontes.get('generique')
+        if not c or c[0] != mt:
+            try:
+                grille = PO.lire_grille(pol, PO.ouvrir_feuille(pol, path))
+            except PO.ErreurPolice as ex:
+                raise Erreur(str(ex))
+            glyphes = {}
+            for i, case in grille.items():
+                px, w = PO._largeur_marquee(pol, case)
+                glyphes[pol.premier + i] = (px, pol.lg if w is None else w)
+            c = (mt, glyphes)
+            self.fontes['generique'] = c
+        glyphes = c[1]
+        try:
+            ws, accents = T.gen_depuis_texte(texte)
+        except ValueError as ex:
+            raise Erreur(str(ex))
+        larg = T.gen_largeur(ws, {k: v[1] for k, v in glyphes.items()})
+        im = Image.new('RGB', (T.GEN_ECRAN, 28), (0, 0, 0))
+        pix = im.load()
+        x, j = (T.GEN_ECRAN - larg) // 2, 0
+        while j < len(ws):
+            k = ws[j]
+            if k in (1, 2) and j + 1 < len(ws):
+                x += ws[j + 1] if k == 1 else -ws[j + 1]
+                j += 2
+                continue
+            j += 1
+            if k in glyphes:
+                px, w = glyphes[k]
+                for dy, row in enumerate(px):
+                    for dx, v in enumerate(row[:w]):
+                        if v and 0 <= x + dx < im.size[0]:
+                            pix[x + dx, 2 + dy] = pol.couleurs.couleur(v)
+                x += w - 2
+        im = im.resize((im.size[0] * ZOOM_APERCU, im.size[1] * ZOOM_APERCU), Image.NEAREST)
+        infos = [(f'width: {larg} px (at most {T.GEN_ECRAN}; widest English line: 340)',
+                  ROUGE_UI if larg > T.GEN_ECRAN else DIM)]
+        if accents:
+            infos.append(('Accents replaced by the base letter (the credits font has none)', ORANGE_UI))
+        infos.append(('approximation: colors of the sheet, line centered', DIM))
+        return [(im, infos)]
 
     def simple(self, texte, noms, i_police, note=''):
         """Lines of text on a black background (screens without a dialogue box). Indicative width."""
@@ -891,7 +945,8 @@ class App:
         e = ed.entrees[k]['e']
         original = e.get('original') or ''
         trad = ed.texte_courant(k)
-        dialogue = self.fichier.split('/')[0] in BANQUES_DIALOGUE
+        generique = self.fichier == JSON_GENERIQUE
+        dialogue = self.fichier.split('/')[0] in BANQUES_DIALOGUE and not generique
         i_police = {'main_menu.json': 2, 'sound_test.json': 3}.get(self.fichier, 0)
         note = '' if dialogue or i_police == 0 and self.fichier == 'misc.json' else \
             'approximation: game position and spacing not checked'
@@ -921,7 +976,9 @@ class App:
                 continue
             try:
                 noms, dp = noms_depuis(brut, sens == 'o')
-                if dialogue:
+                if generique:
+                    pages = self.rendu.generique(texte)
+                elif dialogue:
                     loc = AP._locuteur(self.var_loc.get().strip(), noms, dp)
                     pages = self.rendu.dialogue(texte, noms, loc)
                 else:

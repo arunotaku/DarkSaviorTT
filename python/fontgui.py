@@ -10,11 +10,14 @@ from tkinter import filedialog, messagebox
 from . import charset as CS
 from . import polices as PO
 from . import reference as R
+from . import textes as T
 from .projet import Erreur
 
 ZOOM_FEUILLE = 4                         # same pixel scale for every font
 ZOOM_CASE = 10                           # zoom of the selected glyph
 ZOOM_FEUILLE_SOUNDTEST = 3               # Sound Test sheet (16x16 glyphs): half the zoom
+ZOOM_FEUILLE_GRANDE = 2                  # End Credits sheet (24x24 glyphs, 16 rows)
+HAUTEUR_TOILE = 560                      # beyond: the sheet scrolls (mouse wheel or scroll bar)
 
 
 def _photo(img):
@@ -68,9 +71,16 @@ class PageFonts(tk.Frame):
         droite.pack_propagate(False)
         gauche = tk.Frame(corps, bg=G.BG)
         gauche.pack(side='left', fill='both', expand=True, anchor='nw')
-        self.toile = tk.Canvas(gauche, bg=G.PANEL, highlightthickness=0, cursor='hand2', width=10, height=10)
-        self.toile.pack(side='top', anchor='nw')
+        cadre_toile = tk.Frame(gauche, bg=G.BG)
+        cadre_toile.pack(side='top', anchor='nw')
+        self.toile = tk.Canvas(cadre_toile, bg=G.PANEL, highlightthickness=0, cursor='hand2', width=10, height=10)
+        self.defil = tk.Scrollbar(cadre_toile, orient='vertical', command=self.toile.yview)
+        self.toile.configure(yscrollcommand=self.defil.set)
+        self.toile.pack(side='left', anchor='nw')
         self.toile.bind('<Button-1>', self.clic)
+        self.toile.bind('<MouseWheel>', self.molette)
+        self.toile.bind('<Button-4>', lambda e: self.toile.yview_scroll(-3, 'units'))
+        self.toile.bind('<Button-5>', lambda e: self.toile.yview_scroll(3, 'units'))
         self.legende = tk.Canvas(gauche, bg=G.BG, highlightthickness=0, height=26)
 
         self.lbl_case = tk.Label(droite, text='Click a cell', bg=G.BG, fg=G.ACCENT,
@@ -150,23 +160,33 @@ class PageFonts(tk.Frame):
             self.lbl_info.configure(text='')
             self.afficher_case()
             return
-        z = ZOOM_FEUILLE_SOUNDTEST if pol.lg == 16 else self.zoom
+        z = ZOOM_FEUILLE_GRANDE if pol.lg >= 24 else ZOOM_FEUILLE_SOUNDTEST if pol.lg == 16 else self.zoom
         self.zoom_actuel = z
         gros = _fond(self.im).resize((self.im.size[0] * z, self.im.size[1] * z), 0)
         self.photo = _photo(gros)
-        self.toile.configure(width=gros.size[0], height=gros.size[1])
+        haut = min(gros.size[1], HAUTEUR_TOILE)
+        self.toile.configure(width=gros.size[0], height=haut, scrollregion=(0, 0, gros.size[0], gros.size[1]))
+        if haut < gros.size[1]:
+            self.defil.pack(side='left', fill='y')
+        else:
+            self.defil.pack_forget()
+            self.toile.yview_moveto(0)
         self.toile.create_image(0, 0, anchor='nw', image=self.photo)
-        cle = CS.FONTS[pol.png]
+        cle = CS.FONTS.get(pol.png)
         slots = [c for c in CS.SLOTS if pol.premier <= c < pol.premier + pol.nombre
-                 and cle not in CS.INTERDIT.get(c, [])]
+                 and cle not in CS.INTERDIT.get(c, [])] if cle else []
         for code in slots:                         # every slot is yellow; its letter if it is in use
             self.entourer(code, '#ffdc00', 1, pol.accents[code][0] if code in pol.accents else None)
         if self.code is not None:
             self.entourer(self.code, '#ffffff', 2, None)
         libres = [c for c in slots if c not in pol.accents]
-        self.lbl_info.configure(
-            text=f'{pol.lg}x{pol.ht} pixels per glyph; {len(slots)} slots, {len(slots) - len(libres)} in use, '
-                 f'{len(libres)} free' + (': ' + ' '.join('%02X' % c for c in libres) if libres else ''))
+        if cle is None:
+            self.lbl_info.configure(text=f'{pol.lg}x{pol.ht} pixels per glyph; codes {pol.premier:02X}-'
+                                         f'{pol.premier + pol.nombre - 1:02X} (large, kana, small, medium); no free slot')
+        else:
+            self.lbl_info.configure(
+                text=f'{pol.lg}x{pol.ht} pixels per glyph; {len(slots)} slots, {len(slots) - len(libres)} in use, '
+                     f'{len(libres)} free' + (': ' + ' '.join('%02X' % c for c in libres) if libres else ''))
         if pol.legende:
             self.dessiner_legende()
         self.afficher_case()
@@ -201,11 +221,16 @@ class PageFonts(tk.Frame):
     def clic(self, ev):
         if self.im is None:
             return
-        code = CS.case_de(self.pol, ev.x // self.zoom_actuel, ev.y // self.zoom_actuel)
+        x, y = int(self.toile.canvasx(ev.x)), int(self.toile.canvasy(ev.y))
+        code = CS.case_de(self.pol, x // self.zoom_actuel, y // self.zoom_actuel)
         if code is not None:
             self.code = code
             self.message('')
             self.charger()
+
+    def molette(self, ev):
+        if self.defil.winfo_ismapped():
+            self.toile.yview_scroll(-1 if ev.delta > 0 else 1, 'units')
 
     def afficher_case(self):
         pol, code = self.pol, self.code
@@ -214,13 +239,18 @@ class PageFonts(tk.Frame):
             self.cadre_edit.pack_forget()
             return
         px, w = CS.lire_case(pol, self.im, code)
-        nom = pol.accents[code][0] if code in pol.accents else (
-            CS.S.CHARS.get(code, '') if 0x20 <= code < 0x7F else '')
+        cle = CS.FONTS.get(pol.png)
+        if cle is None:
+            nom = '%s (%s)' % (T.GEN_CAR[code][1], T.GEN_CAR[code][0].lower()) if code in T.GEN_CAR else (
+                '%s (song title)' % 'TRUEMOIS'[code - 0x67] if 0x67 <= code <= 0x6E else 'kana')
+        else:
+            nom = pol.accents[code][0] if code in pol.accents else (
+                CS.S.CHARS.get(code, '') if 0x20 <= code < 0x7F else '')
         self.lbl_case.configure(text=f'Cell {code:02X}   {nom}   width {w}')
         self.photo_case = _photo(_fond(CS.image_case(pol, self.im, code, ZOOM_CASE)))
         self.vue.configure(image=self.photo_case)
         self.cadre_edit.pack(fill='both', expand=True)
-        if code in CS.ORIGINAL:
+        if cle is not None and code in CS.ORIGINAL:
             try:
                 s = CS.lire(self.app.assets)[code]
             except Erreur:
