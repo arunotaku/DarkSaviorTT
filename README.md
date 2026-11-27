@@ -1,4 +1,4 @@
-# DS Trad 1.1.5: Dark Savior (Saturn, US) translation tool
+# DS Trad 1.1.6: Dark Savior (Saturn, US) translation tool
 
 DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits). It writes a translated disc image in `out\`.
 
@@ -75,7 +75,7 @@ Each line starts with `[OK]`, `[WARNING]` (the ROM is generated, but something d
 |---|---|
 | `\n` | line break |
 | `{NOM:xx}` | inserts text no. xx (hexadecimal) of `misc.json` (`{NOM:02}` = Garian) |
-| `{02}` / `{02}{07}` | wait for the button, then a new page (keeping the speaker) |
+| `{02}` / `{02}{07}` | wait for the button, then a new page (keeping the speaker); `{02}{07}` is typed with Ctrl+Enter or Shift+Enter |
 | `{09}{xx}` | variable number |
 | `{03}` / `{10}` | item name / price |
 | `{13}{xx}` | pause of duration xx |

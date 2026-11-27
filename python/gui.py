@@ -31,7 +31,7 @@ from . import reference as R
 from . import textes as T
 from .projet import Erreur
 
-TITRE = 'DS Trad 1.1.5'
+TITRE = 'DS Trad 1.1.6'
 SESSION = 'ds_trad_session.json'
 JSON_FIXES = ['misc.json', 'mini_game.json', 'main_menu.json', 'sound_test.json']
 SECTIONS = ('textes', 'messages', 'choix')
@@ -386,7 +386,8 @@ class Editeur:
     def touche(self, ev):
         ks, ch = ev.keysym, ev.char
         if ks in ('Return', 'KP_Enter'):
-            self.inserer('\\n', brut=True)
+            # Ctrl/Shift+Enter: {02}{07} (like Enter inserts \n)
+            self.inserer('{02}{07}' if ev.state & 0x5 else '\\n', brut=True)
             return 'break'
         if ks == 'BackSpace':
             self.supprimer(-1)
