@@ -78,9 +78,26 @@ Each line starts with `[OK]`, `[WARNING]` (the ROM is generated, but something d
 | `{02}` / `{02}{07}` | wait for the button, then a new page (keeping the speaker); `{02}{07}` is typed with Ctrl+Enter or Shift+Enter |
 | `{09}{xx}` | variable number |
 | `{03}` / `{10}` | item name / price |
-| `{13}{xx}` | pause of duration xx |
+| `{13}{xx}` | pause: typing stops for 6 x (xx + 1) frames |
+| `{14}c` | changes the typing "voice" (sound played while letters appear) |
 | `{0D}` | switches to the small font (system messages, Snakebird menu) |
 | `{XX}` | any other code: copy it as it is |
+
+### Control codes
+
+Verified in the game code (PROGRAM.004, character handler `0x294330`, window loop `0x293B34`; see `Dark Savior DS\docs\dialogues.md`). Codes 03, 04, 05, 06, 08, 09, 13 and 14 take **one parameter byte** that follows them (the game stores the code, then the next byte selects its action). That byte is not a code of its own: in `{13}{08}` the `{08}` is the pause length, not a separate code, and in `{07}{13}{10}` the `{10}` is a length (16), not the price.
+
+| Code | Parameter | Effect |
+|---|---|---|
+| `{13}` | length `xx` (raw byte, shown as `{xx}`) | Pauses the text for **6 x (xx + 1) frames** (a counter in the window, decremented once per frame; the window flag `0x10` is set meanwhile). `{13}{01}` = 12 frames, `{13}{08}` = 54, `{13}{10}` = 102. Used for hesitations and dramatic beats (`Ugh...help....{13}{08}`), often at the end of a line. |
+| `{14}` | one **printable character** `c`, whose game byte is the voice number (`{14}2` = voice 0x35) | Sets the sound played while letters are typed (written to `0x2A7172`, the same byte a speaker change `20xx` sets from the portrait). The sound plays on every other letter while the text is typed. `{14}` with a byte of 0 turns the voice off. Used for the mysterious voice (`"{14}2 The way to kill the evil...`). |
+| `{10}` | none (as seen in the scripts) | Item price (preview: `9999`). Only when it is not the parameter of `{13}`/`{14}`. The handler for code 0x10 itself was not read. |
+| `{03}` | item number (read from the table at `0x2FB008`) | Item name. In the scripts the byte after `{03}` is usually 0 and appears as `\n` (`{03}\n will cost you`): it is probably this parameter, not a line break (deduced from the handler; the dialogue preview still draws it as a line break). |
+| `{09}` | variable byte | Number (preview: `999`). |
+| `{02}` | none | Waits for a button press (arrow), then a new page. |
+| `{07}` | none | New page (no wait if not preceded by `{02}`). |
+
+Not verified: the exact duration of a frame in real time (assumed one per video frame, 60 Hz on NTSC), the conditions on the typed letter that skip the voice sound (the handler compares the letter to 52/53), and whether holding a button shortens a `{13}` pause (holding a button speeds the letters up, not checked for pauses).
 
 Characters: A-Z a-z 0-9, space and `. , ! ? ' ( ) - " # + : ; = ° $ % & * / < >`, plus the letters of `charset.json`. The JSON field names (`traduction`, `original`, `note`, `textes`, `messages`, `choix`...) and the `{NOM:xx}` code are part of the file format: keep them.
 
