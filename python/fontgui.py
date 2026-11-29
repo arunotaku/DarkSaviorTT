@@ -126,7 +126,8 @@ class PageFonts(tk.Frame):
         self.lbl_msg.pack(fill='x', pady=(10, 0))
         tk.Label(droite, bg=G.BG, fg=G.DIM, font=('Segoe UI', 9), justify='left', anchor='w', wraplength=310,
                  text='A PNG for a glyph is at most the size of a cell, 1 image pixel = 1 game pixel '
-                      '(transparent = background); the width is measured on the drawing. The sheets fonts_*.png '
+                      '(transparent = background). Width: the dark blue column marks the end of the glyph; '
+                      'without blue, the real width of the PNG is used. The sheets fonts_*.png '
                       'can also be edited in any image editor. GENERATE puts the changes into the ROM. '
                       'The yellow cells are the slots the game never displays: they are the only ones that can '
                       'receive a new letter (a letter in the corner = slot in use).').pack(

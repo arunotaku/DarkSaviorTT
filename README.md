@@ -1,4 +1,4 @@
-# DS Trad 1.1.6: Dark Savior (Saturn, US) translation tool
+# DS Trad 1.1.7: Dark Savior (Saturn, US) translation tool
 
 DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits). It writes a translated disc image in `out\`.
 
@@ -150,7 +150,7 @@ To add a letter: set it in the FONTS tab (or in `charset.json`), run EXTRACT FRO
 
 `fonts_credits.png` (end credits) has no slot: its codes are its own (see "End credits"), and every cell can be redrawn. Colors 1 (bottom, pale green) to 9 (top, dark green), 10-13 smoothing, 14 outline; the on-screen colors are approximate (the palette is not in the file). Code 104 (medium `-`) is not in the sheet.
 
-Font sheets are at 1 image pixel = 1 game pixel, with a transparent background, 16 cells per row. The dark blue zone to the right of a glyph sets its width: draw it from the first column after the letter. Do not change the size of a sheet.
+Font sheets are at 1 image pixel = 1 game pixel, with a transparent background, 16 cells per row. The dark blue zone to the right of a glyph sets its width: draw it from the first column after the letter. When you import a glyph PNG (FONTS tab), the width is decided in this order: the first dark blue column of the PNG; otherwise the real width of the PNG in pixels (when narrower than a cell); otherwise the right edge of the drawing + 2. Do not change the size of a sheet.
 
 ## Images
 

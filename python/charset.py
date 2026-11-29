@@ -240,11 +240,30 @@ def copier_case(pol, projet, base, code, chemin_us1):
     return w
 
 
+def _largeur_png(pol, s):
+    """Width of a glyph from its PNG `s` (RGBA, at most a cell). Rule, in this order:
+    1. an opaque dark blue column (the marker of an exported cell) = the end of the glyph: width = its
+       first column - margin;
+    2. no marker and the image narrower than a cell: width = the real width of the image (pixels);
+    3. otherwise (image as wide as a cell, no marker): right edge of the drawing + 2."""
+    W, H = s.size
+    pts = s.load()
+    marques = [x for x in range(W) if any(pts[x, y][3] >= PO.SEUIL_ALPHA and PO._dist(pts[x, y][:3], PO.MARQUEUR) < 30
+                                         for y in range(H))]
+    if marques:
+        return max(1, marques[0] - pol.marge)
+    if W < pol.lg:
+        return W
+    cols = [x for x in range(W) for y in range(H)
+            if pts[x, y][3] >= PO.SEUIL_ALPHA and (pol.couleurs.lire(pts[x, y][:3]) or 0)]
+    return min(pol.lg, max(cols) + 2) if cols else max(1, pol.lg // 2)
+
+
 def remplacer_case(pol, projet, code, src, largeur=None):
     """Draws the PNG `src` in the cell `code` of the sheet. The image is the size of a glyph or smaller
     (aligned top left): 1 image pixel = 1 game pixel. Transparent pixels are the background; colors are
     snapped to the colors of the font (light pixels = letter in the black-and-white fonts; a black letter on
-    an opaque white background is inverted). The width is measured on the drawing unless given."""
+    an opaque white background is inverted). The width is read from the PNG unless given (see _largeur_png)."""
     from PIL import Image
     im = feuille(pol, projet)
     if im is None:
@@ -272,8 +291,7 @@ def remplacer_case(pol, projet, code, src, largeur=None):
             r, g, b = 255 - r, 255 - g, 255 - b
         px[y][x] = pol.couleurs.lire((r, g, b)) or 0
     if largeur is None:
-        cols = [x for (x, y) in tous if px[y][x]]
-        largeur = min(pol.lg, max(cols) + 2) if cols else max(1, pol.lg // 2)
+        largeur = _largeur_png(pol, s)
     largeur = max(1, min(pol.lg, int(largeur)))
     PO._ecrire_case(im.load(), pol, code - pol.premier, px, largeur)
     _enregistrer(pol, projet, im)
