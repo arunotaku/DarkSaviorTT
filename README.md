@@ -217,3 +217,5 @@ Detailed commands (explicit paths, no session file):
     apercu.py      dialogue preview
     gui.py         interface
     xdelta.py      xdelta patch
+
+Technical notes (extraction and generation, PNG processing, fonts, interface, version history) are in the `docs\` folder of the source repository; they are not part of the zip.
