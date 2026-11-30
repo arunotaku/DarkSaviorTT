@@ -226,6 +226,13 @@ def _verifier_palettes(us, jp):
     return us[PAL_US:PAL_US + 32] == jp[PAL_JP:PAL_JP + 32]
 
 
+# Palette of the small portrait (health bar) of the fighters: byte +0xB (0-3) of the character table of
+# PROGRAM.004 (16 bytes per k, RAM 0x2A7200; US 0x15200, JP 0x15380). The US version gives GALLON
+# (k 68 = Parallel II, k 69 = Parallel IV) palette 2 instead of the Japanese palette 1.
+PERSOS_US, PERSOS_JP = 0x15200, 0x15380
+PALETTES_PORTRAITS = [(68, 'GALLON (Parallel II)'), (69, 'GALLON (Parallel IV)')]
+
+
 PETIT_MOTIF = bytes.fromhex('1111111114444444')      # top of the frame of the 1st portrait of the table
 PETIT_TAILLE = 0x120                                   # 9 tiles 8x8 in 4 bits
 # (portrait no. in the PROGRAM.507 table, number of copies on the disc, who)
@@ -303,6 +310,16 @@ def restaurer_censure(disc, jp, j):
         if n != attendu:
             raise Erreur(f'Small portrait ({qui}): {n} copy(ies) found, {attendu} expected')
     j.ok('Small fight portraits: ' + ', '.join(q for _, _, q in PETITS))
+    # 6. palette of the small portraits (health bar)
+    x = bytearray(disc.read_file(P004))
+    for k, qui in PALETTES_PORTRAITS:
+        u, p = PERSOS_US + 16 * k, PERSOS_JP + 16 * k
+        e_us, e_jp = x[u:u + 16], jp.read_file(P004)[p:p + 16]
+        if e_us[:0xB] != e_jp[:0xB] or e_us[0xC:] != e_jp[0xC:]:
+            raise Erreur(f'Small portrait palette ({qui}): character table not found')
+        x[u + 0xB] = e_jp[0xB]
+    disc.write_file(P004, bytes(x))
+    j.ok('Small portrait palettes: ' + ', '.join(q for _, q in PALETTES_PORTRAITS))
 
 
 # --------------------------------------------------------------------------- reference disc (in memory)
