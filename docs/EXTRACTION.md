@@ -8,7 +8,7 @@ Code: `python/reference.py` (reference disc, Japanese restorations), `python/com
 2. Exports `ASSETS\`: creates the missing JSON, font and image files; updates the existing ones without losing `traduction` or `note`.
 3. Running it again rewrites every `original` field from the ROM. If an `original` changed, its note gets `[ORIGINAL CHANGED]`. The dumps chosen in the interface are remembered in `ds_trad_session.json` and reused by GENERATE.
 
-Exported files: `misc.json`, `main_menu.json`, `mini_game.json`, `sound_test.json`, `script\PROGRAM.507/508/509/517.json`, `script\PROGRAM.505.json` (end credits), `charset.json`, the 5 fonts (including `fonts_credits.png`), and the image folders `title\`, `intro\`, `legend\` (with `legend_timing.json`), `fight\`, `gameover\`, `minigame\`, `names\`. Some texts of the game are images (title, intro, legend, fight, Game Over): they are never in a JSON.
+Exported files: `misc.json`, `main_menu.json`, `mini_game.json`, `sound_test.json`, `script\PROGRAM.507/508/509/517.json`, `script\PROGRAM.505.json` (end credits), `charset.json`, the 5 fonts (including `fonts_credits.png`), and the image folders `title\`, `intro\`, `legend\` (with `legend_timing.json`), `fight\`, `gameover\`, `minigame\`, `names\`, `notebook\`. Some texts of the game are images (title, intro, legend, fight, Game Over): they are never in a JSON.
 
 ## Generation (GENERATE or `python python\dstrad.py generate`)
 

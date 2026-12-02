@@ -34,6 +34,11 @@
     Story of Bilano shown over the frescoes ("Long ago, on the seventh moon..."): 16 + 11 images,
     same format as the intro, table of pointers at +8 of the file. legend_514_01.png ... legend_515_11.png.
 
+  NOTEBOOK (folder notebook\\, PROGRAM.004)
+    Notebook opened with X: page titles with their icon (JACK, ITEM, EQUIPMENT, STATUS, OPTION), DATA,
+    tabs, JACK page list (HP, HINT, LEVEL UP, OPTION) and OPTION page panels (MESSAGE, SOUND, WINDOW).
+    4 bits/pixel tiles in LZSS blocks rewritten in place, OPTION panels in the fight table. Fixed size.
+
   MINI-GAME (folder minigame\\, PROGRAM.495)
     Title image of the hidden mini-game, 256 x 128 pixels, 8 bits/pixel not cut into tiles, LZSS.
     32-bit compressed size just before the palette (256 colors); the image must fit in its place.
@@ -752,6 +757,7 @@ def verifier_ecran(px, j):
 class Combat:
     dossier = 'fight'
     titre = 'Fight'
+    fin_table = NB_TABLE_COMBAT     # the last image before this entry keeps its original end
 
     def __init__(self, entrees):
         self.entrees = entrees          # [(PNG name, no. in the table, width in tiles)]
@@ -865,7 +871,7 @@ class Combat:
         if ks != list(range(ks[0], ks[0] + len(ks))):
             j.erreur('fight images not consecutive in PROGRAM.004'); return
         debut = blocs[0][1]
-        if ks[-1] + 1 < NB_TABLE_COMBAT:
+        if ks[-1] + 1 < self.fin_table:
             fin = struct.unpack('>I', d[TABLE_COMBAT + 4 * (ks[-1] + 1):TABLE_COMBAT + 4 * (ks[-1] + 2)])[0] - M.RAM_P004
         else:                       # last entry of the table: it keeps its original end
             fin = blocs[-1][1] + 2 + struct.unpack('>H', d[blocs[-1][1]:blocs[-1][1] + 2])[0]
@@ -1601,6 +1607,166 @@ class Legende:
 
 
 # ============================================================================
+# Notebook (PROGRAM.004)
+# ============================================================================
+# The notebook opened with X (pages JACK / ITEM / EQUIP. / STATUS / OPTION) is drawn with 4 bits/pixel
+# 8x8 tiles stored in [16-bit compressed size][LZSS] blocks of PROGRAM.004:
+#   - 0x226EC (pointer in the code at 0x1A30): 629 tiles sent to VDP2 when the game starts (frame of the
+#     notebook, tabs, DATA, page titles with their icon). The page titles are 12 x 3 tiles, the tabs
+#     2 x 4 tiles, DATA 4 x 2 tiles, all stored column by column;
+#   - 0x20A58 (pointer at 0xACAC): JACK page list (HP, HINT, LEVEL UP, OPTION and their "pts" boxes),
+#     10 x 12 tiles, column by column, drawn by 0x2A1F90 when the page opens;
+#   - 0x208D4 (no pointer found, rewritten in place): copy of the JACK title (tiles 0-32), kept in step.
+# The OPTION page panels (MESSAGE, SOUND, WINDOW and their choices) are entries 59-69 of the fight table
+# (TABLE_COMBAT, 12 x 2 tiles row by row): class CarnetOptions below.
+# HP / B-HP / POINT / PTS of the bottom bar are not images: the game plots them pixel by pixel
+# (0x2A28B8, data near 0x16424), they are not exported.
+PAL_CARNET_TITRES = 0x24156          # palette 5 of the notebook (page titles)
+PAL_CARNET = 0x24136                 # palette 4 (frame, tabs, DATA, JACK list); 13-14 are changed in game
+PAL_CARNET_OPTIONS = 0x24176         # palette 8 (OPTION panels)
+
+
+class CarnetBloc:
+    """[16-bit compressed size][LZSS] block of PROGRAM.004, rewritten in place (its room = original size)."""
+
+    def __init__(self, offset, pointeur=None):
+        self.offset, self.pointeur = offset, pointeur
+
+    def lire(self, d):
+        if self.pointeur is not None and \
+                struct.unpack('>I', d[self.pointeur:self.pointeur + 4])[0] != M.RAM_P004 + self.offset:
+            raise ErreurImage(f'PROGRAM.004: unexpected pointer at {self.pointeur:#x} (notebook)')
+        cs = struct.unpack('>H', d[self.offset:self.offset + 2])[0]
+        return S.lzss_decompress(d[self.offset + 2:self.offset + 2 + cs]), cs
+
+    def place(self, d):
+        cs = struct.unpack('>H', d[self.offset:self.offset + 2])[0]
+        return (2 + cs + 1) & ~1           # up to the next even address (the next data is aligned)
+
+
+class Carnet:
+    """Notebook images. Each PNG = parts (block, 1st tile, width, height in tiles, x in the PNG),
+    tiles stored column by column. copies: (block, 1st tile, number, source block, source 1st tile):
+    tiles copied from another block after the import (JACK title of 0x208D4)."""
+    dossier = 'notebook'
+    titre = 'Notebook'
+    BLOCS = {'vdp2': CarnetBloc(0x226EC, 0x1A30), 'jack': CarnetBloc(0x20A58, 0xACAC),
+             'titre_jack': CarnetBloc(0x208D4)}
+    COPIES = [('titre_jack', 0, 33, 'vdp2', 0x179)]
+
+    def __init__(self, entrees):
+        self.entrees = entrees          # [(PNG name, palette address, [(block, tile, w, h, x)])]
+
+    @staticmethod
+    def _taille(parts):
+        return (max(x + w * 8 for _, _, w, _, x in parts), max(h * 8 for _, _, _, h, _ in parts))
+
+    @staticmethod
+    def _extraire(raws, parts, W, H):
+        px = [[0] * W for _ in range(H)]
+        for b, t0, w, h, x0 in parts:
+            r = raws[b]
+            for c in range(w):
+                for l in range(h):
+                    t = t0 + c * h + l
+                    tp = tuile_vers_pixels(r[t * 32:t * 32 + 32], 4)
+                    for y in range(8):
+                        px[l * 8 + y][x0 + c * 8:x0 + c * 8 + 8] = tp[y]
+        return px
+
+    @staticmethod
+    def _poser(raws, parts, px):
+        for b, t0, w, h, x0 in parts:
+            for c in range(w):
+                for l in range(h):
+                    t = t0 + c * h + l
+                    raws[b][t * 32:t * 32 + 32] = pixels_vers_tuile(px, l, x0 // 8 + c, 4)
+
+    def exporter(self, rom, projet, j):
+        d = rom.original(M.P004)
+        raws = {k: b.lire(d)[0] for k, b in self.BLOCS.items()}
+        os.makedirs(os.path.join(projet, self.dossier), exist_ok=True)
+        n = 0
+        for nom, adr, parts in self.entrees:
+            path = os.path.join(projet, self.dossier, nom)
+            if not os.path.exists(path):
+                W, H = self._taille(parts)
+                ecrire_png(self._extraire(raws, parts, W, H), palette_unique(palette_rgb15(d, adr, 16)), path)
+                n += 1
+        if n:
+            j.ok(f'{self.titre}: {n} image(s) created in {self.dossier}')
+
+    def importer(self, rom, mem, projet, j):
+        dossier = os.path.join(projet, self.dossier)
+        if not os.path.isdir(dossier):
+            return
+        d = rom.original(M.P004)
+        try:
+            lus = {k: b.lire(d) for k, b in self.BLOCS.items()}
+        except ErreurImage as ex:
+            j.erreur(str(ex)); return
+        raws = {k: bytearray(r) for k, (r, _) in lus.items()}
+        mods, erreur = [], False                     # [(path, parts, original pixels, palette, PNG pixels)]
+        for nom, adr, parts in self.entrees:
+            path = os.path.join(dossier, nom)
+            if not os.path.exists(path):
+                continue
+            W, H = self._taille(parts)
+            pal = palette_unique(palette_rgb15(d, adr, 16))
+            orig = self._extraire(raws, parts, W, H)
+            try:
+                px = lire_png(path, pal, taille=(W, H))
+            except ErreurImage as ex:
+                j.erreur(str(ex)); erreur = True; continue
+            if px != orig:
+                mods.append((path, parts, orig, pal, px))
+        if erreur or not mods:
+            if not mods and not erreur:
+                j.info('no image modified')
+            return
+
+        def compresser(pxs):
+            r = {k: bytearray(v) for k, v in raws.items()}
+            for (_, parts, _, _, _), px in zip(mods, pxs):
+                self._poser(r, parts, px)
+            for b, t0, n, src, s0 in self.COPIES:
+                r[b][t0 * 32:(t0 + n) * 32] = r[src][s0 * 32:(s0 + n) * 32]
+            return {k: S.lzss_compress(bytes(r[k])) for k in r if bytes(r[k]) != bytes(raws[k])}
+
+        def tient(pxs):
+            return all(2 + len(c) <= self.BLOCS[k].place(d) for k, c in compresser(pxs).items())
+        pxs = [m[4] for m in mods]
+        if tient(pxs):
+            for m in mods:
+                effacer_reduit(m[0])
+        else:
+            pxs = reduire([m[0] for m in mods], [m[3] for m in mods], tient, j, [m[2] for m in mods])
+            if pxs is None:
+                j.erreur(f'Notebook images too detailed for their room in PROGRAM.004, even when reducing the '
+                         f'colors: {noms_courts(os.path.basename(m[0]) for m in mods)}. Simplify them.')
+                return
+        for k, c in compresser(pxs).items():
+            b = self.BLOCS[k]
+            place = b.place(d)
+            rom.ecrire(M.P004, b.offset, struct.pack('>H', len(c)) + c + bytes(place - 2 - len(c)), 'notebook')
+            mem.noter(f'P004 notebook {b.offset:#x}', 2 + len(c), place)
+        for m in mods:
+            j.ok(os.path.basename(m[0]))
+
+
+class CarnetOptions(Combat):
+    """OPTION page panels: entries 59-69 of the fight table (12 x 2 tiles, row by row). Their room ends
+    with entry 69 (entry 70, the VS logo, and the bytes before it are not touched)."""
+    dossier = 'notebook'
+    titre = 'Notebook (OPTION page)'
+    fin_table = 70
+
+    @staticmethod
+    def _palette(d, nom):
+        return palette_unique(palette_rgb15(d, PAL_CARNET_OPTIONS, 16))
+
+
+# ============================================================================
 # Catalogue
 # ============================================================================
 TITRE = EcranTitre([
@@ -1649,7 +1815,41 @@ NOMS_COMBAT = NomsCombat()
 CAPTURE_CHANCE = CaptureChance()
 LEGENDE = Legende()
 
-FAMILLES = [TITRE, INTRO, LEGENDE, COMBAT, CAPTURE_CHANCE, GAMEOVER, MINIJEU, NOMS_COMBAT]
+def _onglet(t_gauche, t_droite):
+    return [('vdp2', t_gauche, 2, 4, 0), ('vdp2', t_droite, 2, 4, 16)]
+
+
+CARNET = Carnet([
+    ('notebook_01_JACK.png', PAL_CARNET_TITRES, [('vdp2', 0x179, 12, 3, 0)]),
+    ('notebook_02_ITEM.png', PAL_CARNET_TITRES, [('vdp2', 0x19D, 12, 3, 0)]),
+    ('notebook_03_EQUIPMENT.png', PAL_CARNET_TITRES, [('vdp2', 0x1C1, 12, 3, 0)]),
+    ('notebook_04_STATUS.png', PAL_CARNET_TITRES, [('vdp2', 0x1E5, 12, 3, 0)]),
+    ('notebook_05_OPTION.png', PAL_CARNET_TITRES, [('vdp2', 0x209, 12, 3, 0)]),
+    ('notebook_06_DATA.png', PAL_CARNET, [('vdp2', 0x10A, 4, 2, 0)]),
+    # tabs: left half = tab on the left of the notebook, right half = tab on the right
+    ('notebook_07_TAB_JACK.png', PAL_CARNET, _onglet(0x112, 0x132)),
+    ('notebook_08_TAB_ITEM.png', PAL_CARNET, _onglet(0x11A, 0x13A)),
+    ('notebook_09_TAB_EQUIP.png', PAL_CARNET, _onglet(0x122, 0x142)),
+    ('notebook_10_TAB_STATUS.png', PAL_CARNET, _onglet(0x12A, 0x14A)),
+    ('notebook_11_JACK_MENU.png', PAL_CARNET, [('jack', 0, 10, 12, 0)]),     # HP, HINT, LEVEL UP, OPTION
+])
+
+CARNET_OPTIONS = CarnetOptions([
+    ('notebook_12_MESSAGE.png', 59, 12),
+    ('notebook_13_MESSAGE_FAST.png', 60, 12),
+    ('notebook_14_MESSAGE_MID.png', 61, 12),
+    ('notebook_15_MESSAGE_SLOW.png', 62, 12),
+    ('notebook_16_SOUND.png', 63, 12),
+    ('notebook_17_SOUND_MONO.png', 64, 12),
+    ('notebook_18_SOUND_STEREO.png', 65, 12),
+    ('notebook_19_WINDOW.png', 66, 12),
+    ('notebook_20_WINDOW_1.png', 67, 12),
+    ('notebook_21_WINDOW_2.png', 68, 12),
+    ('notebook_22_WINDOW_3.png', 69, 12),
+])
+
+FAMILLES = [TITRE, INTRO, LEGENDE, COMBAT, CAPTURE_CHANCE, GAMEOVER, MINIJEU, NOMS_COMBAT, CARNET,
+            CARNET_OPTIONS]
 
 
 def exporter(rom, projet, j):

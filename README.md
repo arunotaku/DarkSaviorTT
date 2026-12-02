@@ -1,6 +1,6 @@
-# DS Trad 1.1.8: Dark Savior (Saturn, US) translation tool
+# DS Trad 1.1.9: Dark Savior (Saturn, US) translation tool
 
-DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits). It writes a translated disc image in `out\`.
+DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits, notebook). It writes a translated disc image in `out\`.
 
 ## Requirements and start
 
@@ -37,6 +37,7 @@ DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Soun
     gameover\            Game Over screen
     minigame\            title image of the hidden mini-game
     names\               names under the portraits of the VS screen
+    notebook\            notebook (X): page titles, tabs, DATA, JACK and OPTION pages
 
 There is no reference folder: the reference disc is rebuilt in memory from your dumps each time it is needed.
 
@@ -171,6 +172,7 @@ Some notes per family:
 - **gameover\\**: 672 x 232 pixels, "Garian has been vanquished." and GAME OVER in one image.
 - **minigame\\**: 256 x 128 pixels, 256 colors. Black is a real color here, not a transparency.
 - **names\\**: 80 x 16 pixels, 4 colors. Each name is replaced everywhere it appears (the log lists the places). There is no room limit.
+- **notebook\\**: the notebook opened with X. `notebook_01` to `05`: page titles with their icon (JACK, ITEM, EQUIPMENT, STATUS, OPTION), 96 x 24. `notebook_06_DATA.png` (title of the right page, 32 x 16). `notebook_07` to `10`: the tabs, 32 x 32: left half = tab on the left side of the notebook, right half = tab on the right side. `notebook_11_JACK_MENU.png`: HP, HINT, LEVEL UP, OPTION and their "pts" boxes (80 x 96; the numbers are written by the game). `notebook_12` to `22`: OPTION page panels, 96 x 16 (MESSAGE, SOUND, WINDOW and one image per selected choice: FAST / MID / SLOW, MONO / STEREO, the 3 WINDOW levels). Bright green = background that the game recolors (normal or selected): keep it where it is. Each image must fit in its original room (otherwise it is adapted, see PNG_OPTIMIZATION). HP, B-HP, POINT and PTS of the bottom bar are not images (the game draws them pixel by pixel): not editable.
 
 ## Interface
 

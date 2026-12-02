@@ -1,5 +1,8 @@
 # DS Trad history
 
+## 1.1.9
+- **Notebook** (menu opened with X): EXTRACT creates `ASSETS\notebook\` (22 PNG): page titles with their icon (JACK, ITEM, EQUIPMENT, STATUS, OPTION), DATA, the 4 tabs (left and right versions), the JACK page list (HP, HINT, LEVEL UP, OPTION) and the OPTION page panels (MESSAGE, SOUND, WINDOW and their choices). GENERATE writes them back (PROGRAM.004: LZSS blocks rewritten in place, OPTION panels in the fight table; automatic reduction if an image is too heavy). HP, B-HP, POINT and PTS of the bottom bar are drawn pixel by pixel by the game: not exported.
+
 ## 1.1.8
 - **GALLON health bar portrait**: the uncensored reference takes the Japanese palette of the small portrait (palette byte +0xB of the character table of PROGRAM.004, k 68 and 69: 2 in US, 1 in JP; taken from the Japanese track 1). The fight sprite is unchanged.
 - Documentation: `EXTRACTION.md` translated to English; the `docs\` technical notes are now published in the repository (not in the zip).
