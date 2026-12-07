@@ -201,6 +201,14 @@ class Disque:
     def sector_count(self):
         return len(self.data) // SECTOR
 
+    def famille(self):
+        """'us', 'eu' or 'jp', from the area symbols of the disc header (sector 0, 0x40: "JTU" in the
+        USA, "E" in Europe, "J" in Japan)."""
+        zones = bytes(self.read_sectors(0, 1)[0x40:0x50])
+        if b'U' in zones:
+            return 'us'
+        return 'eu' if b'E' in zones else 'jp'
+
     def sha1(self):
         return hashlib.sha1(self._mv).hexdigest()
 

@@ -3,7 +3,7 @@
 Deux onglets :
   TEXTS  editing of the JSON files of ASSETS\\ (drop-down list), "original" and "translation" preview of the entry
          under the cursor (game font, real names, line breaks, pages), SAVE, GENERATE
-  MISC   EXTRACT FROM... (US dump only or US + JP), location of the xdelta patch, open the dstrad folder
+  MISC   EXTRACT FROM... (USA or Europe/PAL dump, alone or + JP), location of the xdelta patch, open the dstrad folder
 
 The editor is a single text field: only the "traduction" and "note" fields can be edited, the
 rest (ID, original) is protected. Texts are shown as in the JSON (\\n for a line break,
@@ -1100,8 +1100,10 @@ class App:
             return lb
 
         titre('Extraction')
-        texte('Builds the reference disc in memory from your dumps, then exports or updates the '
-              'JSON files and images of ASSETS\\ (translations already entered are kept).')
+        texte('Builds the reference disc in memory from your dumps (USA or Europe/PAL disc, alone or + the '
+              'Japanese disc), then exports or updates the JSON files and images of ASSETS\\ (translations '
+              'already entered are kept). With the Europe disc, the generated ROM keeps the PAL speed and its '
+              'countdowns are corrected to run slower.')
         ligne = tk.Frame(c, bg=BG)
         ligne.pack(fill='x', pady=8)
         self.bouton(ligne, 'EXTRACT FROM...', self.dialogue_extraction).pack(side='left')
@@ -1111,8 +1113,9 @@ class App:
         titre('Patch xdelta')
         texte('GENERATE writes the ROM in out\\ ("Dark Savior Translated.cue" + Track 1, and Track 2 '
               'only if the Japanese version was extracted). If a location is chosen below, it also creates '
-              'an xdelta patch. To be applied ONLY to "Dark Savior (USA) (Track 1).bin" (original US dump): '
-              'it then gives the translated track 1.')
+              'an xdelta patch. To be applied ONLY to the original track 1 the ROM was made from '
+              '("Dark Savior (USA) (Track 1).bin" or "Dark Savior (Europe) (Track 1).bin"): it then gives '
+              'the translated track 1.')
         ligne = tk.Frame(c, bg=BG)
         ligne.pack(fill='x', pady=8)
         self.var_xd = tk.StringVar(value=self.cfg.get('xdelta', ''))
@@ -1126,9 +1129,9 @@ class App:
         self.bouton(ligne, 'CREATE XDELTA NOW', self.xdelta_seul).pack(side='left')
         texte('Uses the ROM already in out\\ (without generating again).')
         titre('Compatibility')
-        texte('The xdelta patch does NOT work on the PAL ROM: it only applies to "Dark Savior (USA) '
-              '(Track 1).bin". The resulting file is used with the cue "Dark Savior Translated.cue" (and the '
-              'Japanese Track 2 if it was extracted).', ORANGE_UI)
+        texte('A patch made from the USA disc only applies to the USA track 1, one made from the European '
+              'disc (PAL) only to the European track 1. The resulting file is used with the cue "Dark Savior '
+              'Translated.cue" (and the Japanese Track 2 if it was extracted).', ORANGE_UI)
         titre('Folders')
         ligne = tk.Frame(c, bg=BG)
         ligne.pack(fill='x', pady=4)
@@ -1140,10 +1143,10 @@ class App:
     def maj_misc(self):
         ch = self.chemins_dumps()
         if ch:
-            mode = R.mode_depuis_chemins(ch)
+            mode = R.libelle(R.mode_depuis_chemins(ch), R.famille_fichier(ch['US1']))
         else:
             try:
-                mode = R.mode_disponible(self.dir)
+                mode = R.libelle(R.mode_disponible(self.dir), R.famille_fichier(R.chemins_par_defaut(self.dir)['US1']))
             except Exception:
                 mode = None
         self.lbl_ref.configure(text=f'Dumps: {mode}' if mode else 'Dumps: none (use EXTRACT FROM...)')
@@ -1214,16 +1217,17 @@ class App:
             champs[cle] = (v, f)
 
         def defaut(nom):
-            p = os.path.join(self.dir, nom)
+            p = R.chemins_par_defaut(self.dir)[nom] if nom in ('US1', 'US2') else os.path.join(self.dir, nom)
             return p if os.path.exists(p) else ''
         tk.Label(d, text='Extract from:', bg=BG, fg=ACCENT, font=('Segoe UI', 12, 'bold')).pack(
             anchor='w', padx=18, pady=(14, 4))
-        for val, t in (('us', 'the US BIN only (Track 1)'), ('usjp', 'the US BIN + the JP BIN (Track 1 and Track 2): uncensored')):
+        for val, t in (('us', 'the USA or Europe (PAL) BIN only (Track 1)'),
+                       ('usjp', 'the USA or Europe (PAL) BIN + the JP BIN (Track 1 and Track 2): uncensored')):
             tk.Radiobutton(d, text=t, variable=v_mode, value=val, bg=BG, fg=FG, selectcolor=PANEL,
                            activebackground=BG, activeforeground=FG, font=('Segoe UI', 10),
                            command=lambda: maj()).pack(anchor='w', padx=24)
-        ligne('us1', 'US Track 1', defaut(R.US1))
-        ligne('us2', 'US Track 2', defaut(R.US2))
+        ligne('us1', 'USA / PAL Track 1', defaut('US1'))
+        ligne('us2', 'USA / PAL Track 2', defaut('US2'))
         ligne('jp1', 'JP Track 1', defaut(R.JP1))
         ligne('jp2', 'JP Track 2', defaut(R.JP2))
 
@@ -1238,7 +1242,10 @@ class App:
         def lancer():
             us = champs['us1'][0].get().strip()
             if not os.path.isfile(us):
-                messagebox.showerror(TITRE, 'Choose the US BIN (Track 1).', parent=d)
+                messagebox.showerror(TITRE, 'Choose the USA or Europe BIN (Track 1).', parent=d)
+                return
+            if R.famille_fichier(us) not in ('us', 'eu'):
+                messagebox.showerror(TITRE, 'Track 1: the USA or the European disc is expected.', parent=d)
                 return
             ch = {'US1': us}
             if v_mode.get() == 'usjp':
@@ -1250,7 +1257,7 @@ class App:
             else:
                 us2 = champs['us2'][0].get().strip()
                 if us2 and not os.path.isfile(us2):
-                    messagebox.showerror(TITRE, 'US Track 2 not found (leave it empty for no audio track).', parent=d)
+                    messagebox.showerror(TITRE, 'Track 2 not found (leave it empty for no audio track).', parent=d)
                     return
                 if us2:
                     ch['US2'] = us2

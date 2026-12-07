@@ -358,6 +358,11 @@ BASE_TITRE = 0x06010000
 HAUTEUR_TITRE = 3                    # tiles
 
 
+def _code_titre(ram):
+    """Position in 0BOOT.BIN of a RAM address (US disc) of its code."""
+    return M.ici(FICHIER_TITRE, ram - BASE_TITRE)
+
+
 class EcranTitre:
     dossier = 'title'
     titre = 'Title screen'
@@ -370,7 +375,7 @@ class EcranTitre:
         return struct.unpack('>I', d[o:o + 4])[0]
 
     def lire_bloc(self, d, bloc):
-        desc = bloc.descripteur - BASE_TITRE
+        desc = M.ici(FICHIER_TITRE, bloc.descripteur - BASE_TITRE)
         size, src, maps = self._u32(d, desc), self._u32(d, desc + 8) - BASE_TITRE, self._u32(d, desc + 12) - BASE_TITRE
         tiles = S.lzss_decompress(d[src:src + size])
         objs = []
@@ -403,7 +408,7 @@ class EcranTitre:
 
     def variante_active(self, d, bloc):
         v = bloc.variante
-        return v is not None and all(struct.unpack('>H', d[o - BASE_TITRE:o - BASE_TITRE + 2])[0] == new
+        return v is not None and all(struct.unpack('>H', d[_code_titre(o):_code_titre(o) + 2])[0] == new
                                      for o, old, new in v.patch_code)
 
     def originales(self, d, bloc):
@@ -422,7 +427,7 @@ class EcranTitre:
         os.makedirs(os.path.join(projet, self.dossier), exist_ok=True)
         n = 0
         for bloc in self.blocs:
-            pal = palette_rgb15(d, bloc.palette[0] - BASE_TITRE, bloc.palette[1])
+            pal = palette_rgb15(d, M.ici(FICHIER_TITRE, bloc.palette[0] - BASE_TITRE), bloc.palette[1])
             for i, px in enumerate(self.originales(d, bloc)):
                 path = self.png(projet, bloc, i)
                 if not os.path.exists(path):
@@ -441,7 +446,7 @@ class EcranTitre:
                 j.erreur(str(ex))
 
     def _importer_bloc(self, rom, mem, projet, j, d, bloc):
-        pal = palette_rgb15(d, bloc.palette[0] - BASE_TITRE, bloc.palette[1])
+        pal = palette_rgb15(d, M.ici(FICHIER_TITRE, bloc.palette[0] - BASE_TITRE), bloc.palette[1])
         tiles, objs, src, size, desc, maps = self.lire_bloc(d, bloc)
         origs = self.originales(d, bloc)
         v = bloc.variante
@@ -511,10 +516,10 @@ class EcranTitre:
                                     f'pixels wide at most for this block.'))
         if separe:
             for o, old, new in v.patch_code:
-                cur = struct.unpack('>H', d[o - BASE_TITRE:o - BASE_TITRE + 2])[0]
+                cur = struct.unpack('>H', d[_code_titre(o):_code_titre(o) + 2])[0]
                 if cur not in (old, new):
                     raise ErreurImage('unexpected menu code, menu START not separated')
-                rom.ecrire(FICHIER_TITRE, o - BASE_TITRE, struct.pack('>H', new), 'title screen (code)')
+                rom.ecrire(FICHIER_TITRE, _code_titre(o), struct.pack('>H', new), 'title screen (code)')
 
 
 # ============================================================================
@@ -765,11 +770,12 @@ class Combat:
     @staticmethod
     def _palette(d, nom):
         adr = PALETTE_COMBAT if nom in ('fight_01_WINNER.png', 'fight_02_RESULTS.png') else PALETTE_INSCRIPTIONS
-        return palette_unique(palette_rgb15(d, adr, 16))
+        return palette_unique(palette_rgb15(d, M.ici(M.P004, adr), 16))
 
     @staticmethod
     def _lire(d, k, w):
-        o = struct.unpack('>I', d[TABLE_COMBAT + 4 * k:TABLE_COMBAT + 4 * k + 4])[0] - M.RAM_P004
+        t = M.ici(M.P004, TABLE_COMBAT)
+        o = struct.unpack('>I', d[t + 4 * k:t + 4 * k + 4])[0] - M.RAM_P004
         cs = struct.unpack('>H', d[o:o + 2])[0]
         raw = S.lzss_decompress(d[o + 2:o + 2 + cs])
         n = len(raw) // 32
@@ -871,8 +877,9 @@ class Combat:
         if ks != list(range(ks[0], ks[0] + len(ks))):
             j.erreur('fight images not consecutive in PROGRAM.004'); return
         debut = blocs[0][1]
+        t = M.ici(M.P004, TABLE_COMBAT)
         if ks[-1] + 1 < self.fin_table:
-            fin = struct.unpack('>I', d[TABLE_COMBAT + 4 * (ks[-1] + 1):TABLE_COMBAT + 4 * (ks[-1] + 2)])[0] - M.RAM_P004
+            fin = struct.unpack('>I', d[t + 4 * (ks[-1] + 1):t + 4 * (ks[-1] + 2)])[0] - M.RAM_P004
         else:                       # last entry of the table: it keeps its original end
             fin = blocs[-1][1] + 2 + struct.unpack('>H', d[blocs[-1][1]:blocs[-1][1] + 2])[0]
         place = fin - debut
@@ -897,7 +904,7 @@ class Combat:
         zone = bytearray()
         for k, o, comp in blocs:
             zone += bytes(len(zone) % 2)
-            rom.ecrire(M.P004, TABLE_COMBAT + 4 * k, struct.pack('>I', M.RAM_P004 + debut + len(zone)), 'combat')
+            rom.ecrire(M.P004, t + 4 * k, struct.pack('>I', M.RAM_P004 + debut + len(zone)), 'combat')
             zone += struct.pack('>H', len(comp)) + comp
         mem.noter('P004 fight images', len(zone), place)
         nmod = [f'{os.path.basename(path)} ({octets(len(blocs[i][2]))} compressed bytes, {octets(cs)} originally)'
@@ -910,11 +917,12 @@ class Combat:
     def _patcher_resultats(rom, d, j):
         """Results screen code: BONUS before the word (see PATCH_RESULTATS)."""
         for adr, _, avant, apres, _ in PATCH_RESULTATS:
+            adr = M.ici(M.P004, adr)
             if struct.unpack('>H', d[adr:adr + 2])[0] != avant:
                 j.erreur(f'PROGRAM.004 unexpected at {adr:#x}: results code not modified.')
                 return
         for adr, _, _, apres, _ in PATCH_RESULTATS:
-            rom.ecrire(M.P004, adr, struct.pack('>H', apres), 'combat')
+            rom.ecrire(M.P004, M.ici(M.P004, adr), struct.pack('>H', apres), 'combat')
         j.ok(f'{ECRAN_RESULTATS}: "BONUS + word" layout enabled (results code modified)')
 
 
@@ -1185,8 +1193,9 @@ class NomsCombat:
                 rom.ecrire(f, base + i * self.taille, donnees, 'fight names')
             j.ok(f'{png}: modified ({len(occ)} location(s): '
                  f'{", ".join(f"{f[-3:]} no. {i}" for f, i in occ)})')
-        if nmod and (M.BANQUES[3], M.P004, COPIE_517) not in mem.miroirs:
-            mem.miroir(M.BANQUES[3], M.P004, COPIE_517)
+        copie = (M.BANQUES[3], M.P004, M.ici(M.P004, COPIE_517))
+        if nmod and copie not in mem.miroirs:
+            mem.miroir(*copie)
         if not nmod:
             j.info('no image modified')
 
@@ -1630,7 +1639,15 @@ class CarnetBloc:
     """[16-bit compressed size][LZSS] block of PROGRAM.004, rewritten in place (its room = original size)."""
 
     def __init__(self, offset, pointeur=None):
-        self.offset, self.pointeur = offset, pointeur
+        self._offset, self._pointeur = offset, pointeur
+
+    @property
+    def offset(self):
+        return M.ici(M.P004, self._offset)
+
+    @property
+    def pointeur(self):
+        return None if self._pointeur is None else M.ici(M.P004, self._pointeur)
 
     def lire(self, d):
         if self.pointeur is not None and \
@@ -1691,7 +1708,7 @@ class Carnet:
             path = os.path.join(projet, self.dossier, nom)
             if not os.path.exists(path):
                 W, H = self._taille(parts)
-                ecrire_png(self._extraire(raws, parts, W, H), palette_unique(palette_rgb15(d, adr, 16)), path)
+                ecrire_png(self._extraire(raws, parts, W, H), palette_unique(palette_rgb15(d, M.ici(M.P004, adr), 16)), path)
                 n += 1
         if n:
             j.ok(f'{self.titre}: {n} image(s) created in {self.dossier}')
@@ -1712,7 +1729,7 @@ class Carnet:
             if not os.path.exists(path):
                 continue
             W, H = self._taille(parts)
-            pal = palette_unique(palette_rgb15(d, adr, 16))
+            pal = palette_unique(palette_rgb15(d, M.ici(M.P004, adr), 16))
             orig = self._extraire(raws, parts, W, H)
             try:
                 px = lire_png(path, pal, taille=(W, H))
@@ -1763,7 +1780,7 @@ class CarnetOptions(Combat):
 
     @staticmethod
     def _palette(d, nom):
-        return palette_unique(palette_rgb15(d, PAL_CARNET_OPTIONS, 16))
+        return palette_unique(palette_rgb15(d, M.ici(M.P004, PAL_CARNET_OPTIONS), 16))
 
 
 # ============================================================================

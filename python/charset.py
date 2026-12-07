@@ -213,15 +213,19 @@ _ORIGINAUX = {}
 
 
 def glyphe_original(pol, chemin_us1, code):
-    """(pixels, width) of the glyph `code` of the ORIGINAL game font (read in the US dump, cached)."""
-    if pol.png not in _ORIGINAUX:
+    """(pixels, width) of the glyph `code` of the ORIGINAL game font (read in the USA or Europe dump, cached)."""
+    cle = (pol.png, chemin_us1)
+    if cle not in _ORIGINAUX:
         from .socle import Disque
+        from . import memoire as M
         try:
-            data = Disque(chemin_us1).read_file(pol.fichier)
-        except (OSError, KeyError) as ex:
-            raise Erreur(f'Original US dump unreadable ({chemin_us1}): {ex}')
-        _ORIGINAUX[pol.png] = (data, pol.stockage.charger(data)[0])
-    data, g = _ORIGINAUX[pol.png]
+            disque = Disque(chemin_us1)
+            data = disque.read_file(pol.fichier)
+        except (OSError, KeyError, ValueError) as ex:
+            raise Erreur(f'Original USA or Europe dump unreadable ({chemin_us1}): {ex}')
+        M.choisir_famille(disque.famille())
+        _ORIGINAUX[cle] = (data, pol.stockage.charger(data)[0])
+    data, g = _ORIGINAUX[cle]
     return pol.glyphe(g, code), pol.largeurs.lire(data, pol, code)
 
 

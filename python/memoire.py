@@ -32,7 +32,7 @@ internal error (safeguard against overlaps).
 import re
 import struct
 
-from .projet import octets
+from .projet import Erreur, octets
 
 
 # ============================================================================
@@ -41,6 +41,7 @@ from .projet import octets
 class Rom:
     def __init__(self, disque):
         self.disque = disque
+        choisir_famille(disque.famille())
         self._orig = {}
         self._trav = {}
         self._ecrits = {}          # file -> [(start, end, author)]
@@ -101,6 +102,54 @@ class Rom:
             else:
                 self.disque.write_file(nom, mods[nom])
         return sorted(mods)
+
+
+# ============================================================================
+# Disc of the reference: USA or Europe
+# ============================================================================
+# Every position written in the code of the tool (offsets, RAM addresses, zones) is that of the US disc.
+# The European disc (PAL) has the same data, but three files are laid out differently: ici() gives
+# the position on the disc being processed. Segments (start in the US file, shift; None = code
+# rewritten for 50 Hz, nothing of the tool there) measured by aligning the US and European files:
+#   PROGRAM.004: 0x0FDA-0x1008 and 0x413E-0x4600 rewritten (durations and countdown display in
+#                50 Hz), data -80 bytes up to the copy of PROGRAM.517 (0x27000, same place);
+#   PROGRAM.506: start of the code rewritten, then +48 bytes (main menu, fonts);
+#   0BOOT.BIN:   start of the code rewritten, then +92 bytes (title screen).
+FAMILLE = 'us'
+FICHIER_506, FICHIER_TITRE = 'D_SAVIOR/PROGRAM.506', '0BOOT.BIN'
+DECALAGES = {
+    'eu': {
+        'D_SAVIOR/PROGRAM.004': ((0, 0), (0x0FDA, None), (0x1008, -4), (0x413E, None), (0x4600, -80),
+                                 (0x27000, 0)),
+        FICHIER_506: ((0, 0), (0x00D2, None), (0x0A08, 48)),
+        FICHIER_TITRE: ((0, 0), (0x0056, None), (0x0F00, 92)),
+    },
+}
+NOMS_FAMILLES = {'us': 'USA', 'eu': 'Europe', 'jp': 'Japan'}
+
+
+def choisir_famille(famille):
+    global FAMILLE
+    if famille not in ('us', 'eu'):
+        raise Erreur(f'{NOMS_FAMILLES.get(famille, famille)} disc: only the USA and Europe discs can be '
+                         f'translated (the Japanese one only completes them)')
+    FAMILLE = famille
+
+
+def ici(fichier, off):
+    """Position on the disc being processed of the US position off of a file."""
+    decalage = None
+    for debut, d in DECALAGES.get(FAMILLE, {}).get(fichier, ((0, 0),)):
+        if off >= debut:
+            decalage = d
+    if decalage is None:
+        raise ValueError(f'{fichier} {off:#x}: no equivalent on the {NOMS_FAMILLES[FAMILLE]} disc')
+    return off + decalage
+
+
+def ram_ici(fichier, ram, base):
+    """Same as ici() for a RAM address of a file loaded at base."""
+    return base + ici(fichier, ram - base)
 
 
 # ============================================================================
@@ -320,11 +369,13 @@ def _fusionner_banques(lignes):
 
 
 def zones_du_jeu():
+    def p004(debut, fin):
+        return ici(P004, debut), ici(P004, fin)
     return [
-        ZoneFixe('P004 names table', P004, 0x24704, 0x25619, RAM_P004),
-        ZoneFixe('P004 yes/no', P004, 0x25618, 0x2562C, RAM_P004, premier_octet_partage=True),
-        ZoneFixe('P004 trees', P004, 0x2562C, 0x26024, RAM_P004),
-        ZoneFixe('506 main menu', 'D_SAVIOR/PROGRAM.506', 0x24CD4, 0x25410, 0x06030000),
+        ZoneFixe('P004 names table', P004, *p004(0x24704, 0x25619), RAM_P004),
+        ZoneFixe('P004 yes/no', P004, *p004(0x25618, 0x2562C), RAM_P004, premier_octet_partage=True),
+        ZoneFixe('P004 trees', P004, *p004(0x2562C, 0x26024), RAM_P004),
+        ZoneFixe('506 main menu', FICHIER_506, ici(FICHIER_506, 0x24CD4), ici(FICHIER_506, 0x25410), 0x06030000),
         ZoneFixe('439 texts', 'D_SAVIOR/PROGRAM.439', 0x28E44, 0x29310, 0x060A0000),
         ZoneFixe('439 font', 'D_SAVIOR/PROGRAM.439', 0xC354, 0xD6D8, 0x060A0000),
         ZoneFixe('495 texts', 'D_SAVIOR/PROGRAM.495', 0x24110, 0x24444, 0x060A0000),

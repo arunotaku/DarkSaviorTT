@@ -89,8 +89,9 @@ def _ecrire_sortie(prep, out_t1, j):
 
 def generer(root, verification=False, ecrire=None, xdelta_vers=None, chemins=None):
     """ecrire : function receiving each log line (GUI).
-    xdelta_vers : .xdelta file to create after the generation (base: original US dump).
-    chemins : {'US1', 'JP1', 'JP2'} dump paths (GUI); without them, dumps of the tool folder."""
+    xdelta_vers : .xdelta file to create after the generation (base: original USA or Europe dump).
+    chemins : {'US1', 'JP1', 'JP2'} dump paths (GUI, US1 = USA or Europe track 1); without them, dumps of
+    the tool folder."""
     j = Journal(ecrire)
     try:
         j.section('Reference')
@@ -128,7 +129,7 @@ def generer(root, verification=False, ecrire=None, xdelta_vers=None, chemins=Non
 
 
 def _creer_xdelta(source, root, destination, j):
-    """xdelta patch (VCDIFF): original US dump (track 1) -> output track 1."""
+    """xdelta patch (VCDIFF): original USA or Europe dump (track 1) -> output track 1."""
     j.section('xdelta')
     try:
         cible = R.t1(os.path.join(root, R.OUT_DIR), R.OUT_NAME)
@@ -138,13 +139,13 @@ def _creer_xdelta(source, root, destination, j):
         nb, taille = xdelta.creer(source, cible, destination, lambda pc: None)
         j.ok(f'Patch written: {destination} ({octets(taille)} bytes, {octets(nb)} bytes copied from the '
              f'translated ROM)')
-        j.info('Check: applying the patch to the US dump...')
+        j.info('Check: applying the patch to the original dump...')
         if xdelta.verifier(source, destination, cible):
             j.ok('The patch recreates the translated track 1 exactly')
         else:
             j.erreur('The patch does not recreate the translated track 1 (do not distribute it)')
-        j.info('Apply this patch only to "Dark Savior (USA) (Track 1).bin" (original US dump): '
-               'it does not work on a PAL ROM.')
+        nom = {'us': R.US1, 'eu': R.EU1}.get(R.famille_fichier(source), os.path.basename(source))
+        j.info(f'Apply this patch only to "{nom}" (original dump): it does not work on the other versions.')
     except (Erreur, OSError) as ex:
         j.erreur(str(ex))
 
@@ -153,7 +154,7 @@ def creer_xdelta(root, destination, ecrire=None, chemins=None):
     j = Journal(ecrire)
     us1 = (chemins or {}).get('US1') or R.chemins_par_defaut(root)['US1']
     if not os.path.exists(us1):
-        j.erreur(f'Original US dump not found: {us1}')
+        j.erreur(f'Original USA or Europe dump not found: {us1}')
     else:
         _creer_xdelta(us1, root, destination, j)
     j.bilan('xdelta finished')
@@ -161,7 +162,7 @@ def creer_xdelta(root, destination, ecrire=None, chemins=None):
 
 
 def importer(binpath, projet, outpath, jp_bin=None, jp_audio=None):
-    """Detailed (old) command: starts from any BIN (original US or reference)."""
+    """Detailed (old) command: starts from any BIN (original USA / Europe or reference)."""
     j = Journal()
     try:
         if jp_audio and not jp_bin:
@@ -237,7 +238,8 @@ def exporter(disque, projet, j):
 
 
 def extraire(root, ecrire=None, chemins=None):
-    """chemins : {'US1', 'JP1', 'JP2'} chosen in the GUI (otherwise dumps of the tool folder)."""
+    """chemins : {'US1', 'JP1', 'JP2'} chosen in the GUI, US1 = USA or Europe track 1 (otherwise dumps of
+    the tool folder)."""
     j = Journal(ecrire)
     try:
         j.section('Reference')

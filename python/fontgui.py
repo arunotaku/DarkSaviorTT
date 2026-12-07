@@ -315,7 +315,7 @@ class PageFonts(tk.Frame):
             return
         us1 = (self.app.chemins_dumps() or {}).get('US1') or R.chemins_par_defaut(self.app.dir)['US1']
         if not os.path.isfile(us1):
-            self.message(f'Original US dump not found: {us1}', self.G.ROUGE_UI)
+            self.message(f'Original USA or Europe dump not found: {us1}', self.G.ROUGE_UI)
             return
         self._agir(lambda: CS.copier_case(self.pol, self.app.assets, base, self.code, us1),
                    lambda w: f'Cell {self.code:02X} reset to the original "{base}" of the game (width {w}): '

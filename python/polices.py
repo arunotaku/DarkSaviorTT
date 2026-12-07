@@ -65,10 +65,19 @@ class Lignes4bpp:
         return bytes((px[y][x] << 4) | px[y][x + 1] for y in range(ht) for x in range(0, lg, 2))
 
 
-class Direct:
+class Adresse:
+    """Position of the US disc, given on the disc being processed (memoire.ici); fichier set by Police."""
+    fichier = None
+
+    @property
+    def offset(self):
+        return M.ici(self.fichier, self._offset) if self.fichier else self._offset
+
+
+class Direct(Adresse):
     """Glyphs at a fixed position of the file."""
     def __init__(self, offset):
-        self.offset = offset
+        self._offset = offset
 
     def charger(self, data):
         return bytearray(data[self.offset:]), self.offset
@@ -89,17 +98,17 @@ class Compresse:
 
 
 # ---------------------------------------------------------------------------- largeurs
-class LargeursOctets:
-    def __init__(self, offset): self.offset = offset
+class LargeursOctets(Adresse):
+    def __init__(self, offset): self._offset = offset
     def pos(self, police, code): return self.offset + code - police.premier
     def lire(self, data, police, code): return data[self.pos(police, code)]
     def ecrire(self, data, police, code, w): data[self.pos(police, code)] = w
     def plage(self, police): return self.offset, self.offset + police.nombre
 
 
-class LargeursMots32:
+class LargeursMots32(Adresse):
     """32-bit word indexed by (code & 0x7F)."""
-    def __init__(self, offset): self.offset = offset
+    def __init__(self, offset): self._offset = offset
     def pos(self, police, code): return self.offset + 4 * (code & 0x7F)
     def lire(self, data, police, code): return struct.unpack('>I', data[self.pos(police, code):self.pos(police, code) + 4])[0]
     def ecrire(self, data, police, code, w): struct.pack_into('>I', data, self.pos(police, code), w)
@@ -156,6 +165,9 @@ class Police:
         self.png, self.fichier, self.titre = png, fichier, titre
         self.premier, self.nombre, self.lg, self.ht, self.s = premier, nombre, largeur, hauteur, echelle
         self.codage, self.stockage, self.largeurs, self.couleurs = codage, stockage, largeurs, couleurs
+        for adr in (stockage, largeurs):
+            if isinstance(adr, Adresse):
+                adr.fichier = fichier
         self.accents = accents                    # {code: (lettre, lettre de base)}
         self.marge = marge                        # marker from column width + margin
         self.sep_largeur, self.montre_caractere = sep_largeur, montre_caractere

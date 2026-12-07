@@ -1,4 +1,4 @@
-# DS Trad 1.1.9: Dark Savior (Saturn, US) translation tool
+# DS Trad 1.1.9: Dark Savior (Saturn, US / Europe) translation tool
 
 DS Trad lets you translate Dark Savior: the texts (dialogues, menus, names, Sound Test, mini-game) and the images (title screen, intro, legend, fight, Game Over, mini-game title, names under the portraits, notebook). It writes a translated disc image in `out\`.
 
@@ -49,7 +49,9 @@ Put the BIN tracks in the tool folder with these exact names (`.cue` files are i
 |---|---|
 | `Dark Savior (USA) (Track 1).bin` + `Dark Savior (Japan) (Track 1).bin` + `Dark Savior (Japan) (Track 2).bin` | **uncensored** (recommended) |
 | `Dark Savior (USA) (Track 1).bin` + `Dark Savior (USA) (Track 2).bin` (command line) | **original US** |
-| `Dark Savior (USA) (Track 1).bin` only (interface) | **US only**, no audio track. Fill the US Track 2 field to keep the US audio. |
+| `Dark Savior (USA) (Track 1).bin` only (interface) | **US only**, no audio track. Fill the Track 2 field to keep the US audio. |
+
+The European disc (PAL, English) works the same way: `Dark Savior (Europe) (Track 1).bin` (and `(Track 2).bin`) instead of the USA tracks, alone or with the Japanese dump. The disc is recognized by its header; the result is a European (PAL) disc. Its English text is the US one except 26 dialogue messages (EXTRACT marks them `[ORIGINAL CHANGED]` in a project extracted from the USA disc): the same `ASSETS\` project works for both discs. The game keeps its PAL speed, but its countdowns are corrected to run slower (one countdown second lasts 1.2 s on a 50 Hz display), so a PAL player has as much game time as a USA player.
 
 The uncensored version takes from the Japanese dump: the cigarette pack, the Japanese music, the bar scenery (posters, bottles, neon signs, graffiti, Star of David), the J.City neon signs, the characters (Bunnies, wagon boss and its skull, female warrior, demon woman, schoolgirl) with their Japanese palettes, and the fight portraits of the wagon boss and of the schoolgirl, and the Japanese palette of the health bar portrait of GALLON.
 
@@ -186,7 +188,7 @@ The interface remembers the last file, the window size and the dump paths in `ds
 
 ### xdelta patch (optional)
 
-If a location is set in MISC, GENERATE also creates an `.xdelta` patch from the original US track 1 to your translated track 1, and checks it. The patch works **only on `Dark Savior (USA) (Track 1).bin`**: it does not work on the PAL ROM.
+If a location is set in MISC, GENERATE also creates an `.xdelta` patch from the original track 1 used as the base (USA or Europe) to your translated track 1, and checks it. The patch works **only on that track 1**: a patch made from `Dark Savior (USA) (Track 1).bin` does not work on the European one, and the other way round.
 
 ## Command line
 
@@ -213,7 +215,7 @@ Detailed commands (explicit paths, no session file):
     charset.py     the 15 reassignable slots
     fontgui.py     FONTS tab
     images.py      image families
-    memoire.py     ROM in memory and placement of what overflows
+    memoire.py     ROM in memory, positions on the European disc, placement of what overflows
     reference.py   reference disc built in memory
     commandes.py   EXTRACT and GENERATE sequences
     apercu.py      dialogue preview

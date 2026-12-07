@@ -74,7 +74,8 @@ class SourceTexte:
 
 
 def _note_modifiee(e):
-    return ('[ORIGINAL CHANGED] ' + e.get('note', '')).strip()
+    note = e.get('note', '')
+    return note if note.startswith('[ORIGINAL CHANGED]') else ('[ORIGINAL CHANGED] ' + note).strip()
 
 
 # ============================================================================
@@ -151,9 +152,10 @@ class Dialogues(SourceTexte):
     def lire_reference(self, rom):
         p004 = rom.original(M.P004)
         zone = M.zone_du_jeu('P004 trees')
-        lit = struct.unpack('>I', p004[LITTERAUX_ARBRES[0]:LITTERAUX_ARBRES[0] + 4])[0]
+        o = M.ici(M.P004, LITTERAUX_ARBRES[0])
+        lit = struct.unpack('>I', p004[o:o + 4])[0]
         if lit != zone.ram:
-            raise Erreur("This BIN is not the unmodified original US one (Huffman table moved). "
+            raise Erreur("This BIN is not the unmodified original USA or Europe one (Huffman table moved). "
                          "Use the original BIN.")
         self.trees = S.read_trees(p004, zone.debut)
         self.banques = {f: Banque(rom.original(f), self.trees) for f in M.BANQUES}
@@ -233,7 +235,7 @@ class Dialogues(SourceTexte):
             journal.info(f'Huffman trees recomputed ({octets(len(tb))} bytes): the translation contains '
                          f'letter sequences absent from English')
             mem.demander(M.Bloc('Huffman trees', tb, ['P004 trees', 'end of banks'], M.ORDRE_ARBRES,
-                                pointeurs=[(M.P004, o) for o in LITTERAUX_ARBRES]))
+                                pointeurs=[(M.P004, M.ici(M.P004, o)) for o in LITTERAUX_ARBRES]))
         ok, plancher, trop_longs = True, 0, {}
         for f, bank in self.banques.items():
             enc = []
@@ -263,7 +265,7 @@ class Dialogues(SourceTexte):
                            + (f'\n(same message in: {", ".join(lieux[1:])})' if lieux[1:] else ''))
         if ok:
             mem.zone('end of banks').plancher = plancher
-            mem.miroir(M.BANQUES[3], M.P004, COPIE_517)
+            mem.miroir(M.BANQUES[3], M.P004, M.ici(M.P004, COPIE_517))
         return ok
 
 
@@ -385,7 +387,7 @@ class Misc(SourceTexte):
         self.zone = M.zone_du_jeu('P004 names table')
         p004 = rom.original(M.P004)
         self.originaux = misc_lire_table(p004, self.zone.debut)
-        self.choix_orig = [choix_lire(p004, o) for _, o, _, _ in CHOIX]
+        self.choix_orig = [choix_lire(p004, M.ici(M.P004, o)) for _, o, _, _ in CHOIX]
 
     def exporter(self, projet, journal):
         path = self.chemin(projet)
@@ -473,7 +475,7 @@ class Misc(SourceTexte):
                 return False
         blob += b'\x00'
         mem.demander(M.Bloc('misc table', blob, ['P004 names table', 'end of banks'], M.ORDRE_NOMS,
-                            pointeurs=[(M.P004, o) for o in POINTEURS_MISC]))
+                            pointeurs=[(M.P004, M.ici(M.P004, o)) for o in POINTEURS_MISC]))
         return self._preparer_choix(rom, mem)
 
     def _preparer_choix(self, rom, mem):
@@ -481,6 +483,7 @@ class Misc(SourceTexte):
         zone = M.zone_du_jeu('P004 yes/no')
         blob, pos = bytearray(), []
         for (cid, off, ptr, _), codes in zip(CHOIX, self.choix):
+            off, ptr = M.ici(M.P004, off), M.ici(M.P004, ptr)
             attendu = zone.ram + off - zone.debut
             if struct.unpack('>I', p004[ptr:ptr + 4])[0] != attendu:
                 raise Erreur(f'Choice "{cid}": unexpected pointer in PROGRAM.004 at {ptr:#x}')
@@ -489,9 +492,9 @@ class Misc(SourceTexte):
 
         def pointeurs(ram, rom_):
             for (_, _, ptr, _), p in zip(CHOIX[1:], pos[1:]):
-                rom_.ecrire(M.P004, ptr, struct.pack('>I', ram + p), 'pointeurs')
+                rom_.ecrire(M.P004, M.ici(M.P004, ptr), struct.pack('>I', ram + p), 'pointeurs')
         mem.demander(M.Bloc('Yes / No choices', blob, ['P004 yes/no', 'end of banks'],
-                            pointeurs=[(M.P004, CHOIX[0][2])], apres=pointeurs))
+                            pointeurs=[(M.P004, M.ici(M.P004, CHOIX[0][2]))], apres=pointeurs))
         return True
 
 
@@ -592,7 +595,7 @@ class MenuPrincipal(SourceTexte):
         if self.present:
             mem.demander(M.Bloc('main menu', mp_construire(self.entrees),
                                 ['506 main menu', 'P004 names table'], M.ORDRE_MENU_PRINCIPAL,
-                                pointeurs=[(FICHIER_506, POINTEUR_506)],
+                                pointeurs=[(FICHIER_506, M.ici(FICHIER_506, POINTEUR_506))],
                                 conseil='Each character costs 2 bytes and each text 4 more: shorten.'))
         return True
 
@@ -865,7 +868,7 @@ def gen_lire(data):
         out.append(list(struct.unpack('>%dH' % n, data[p + 2:p + 2 + 2 * n])))
         p += 2 * n + 4
     if p != GEN_FIN or data[GEN_FIN:GEN_FIN + 2] != b'\x00\x09':
-        raise Erreur(f'{FICHIER_505}: unexpected credits table (is the reference the original US dump?)')
+        raise Erreur(f'{FICHIER_505}: unexpected credits table (is the reference the original USA or Europe dump?)')
     return out
 
 

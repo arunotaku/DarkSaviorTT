@@ -23,7 +23,7 @@ The titles "Preview Original" and "Preview Translation" are collapsible: click t
 `python/fontgui.py` (`PageFonts`, shown by `App.afficher_onglet`): sheet of the chosen font on a canvas (fixed zoom 4), every slot outlined in yellow, panel on the right shown only when a cell is selected (letter, base + Copy to Cell, fonts, Import / Export PNG); color legend under the sheet for Main Menu; Sound Test sheet at zoom 3, End Credits at zoom 2 (others 4); a sheet taller than 560 pixels scrolls (scroll bar, mouse wheel; clicks use `canvasx` / `canvasy`); the End Credits font has no slot (`charset.FONTS` has no key for it), the cell title shows the letter and its alphabet; selected glyph at zoom 10; window minimum size 1310 x 753. Only draws the window: the logic is in `charset.py` (`assigner`, `remplacer_case`, `copier_case`, `exporter_case`, `case_de`). Not run under Windows by the author.
 
 ## MISC tab
-EXTRACT FROM... (chooses the dumps, remembered in the session and reused by GENERATE), xdelta location, "Open dstrad folder" (opens the folder of the tool; `out\` is inside it).
+EXTRACT FROM... (chooses the dumps, remembered in the session and reused by GENERATE; the "USA / PAL Track 1" row takes the USA or the European track 1, the session keys stay `us1` / `us2`), xdelta location, "Open dstrad folder" (opens the folder of the tool; `out\` is inside it). The "Dumps:" line names the base disc read from the header of the track 1 (`reference.famille_fichier`).
 
 ## Customizing
 - Colors: constants at the top of `gui.py` (BG, PANEL, FG, ACCENT...).
@@ -36,4 +36,4 @@ EXTRACT FROM... (chooses the dumps, remembered in the session and reused by GENE
 The button frame is placed at the bottom (`side='bottom'`): showing / hiding the JP rows no longer changes the order of the elements.
 
 ## Known limits
-The xdelta only applies to `Dark Savior (USA) (Track 1).bin`; it does not work on the PAL ROM.
+The xdelta only applies to the track 1 it was made from (USA or Europe).
