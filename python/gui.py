@@ -86,7 +86,7 @@ def noms_depuis(data, original):
         if isinstance(e.get('id'), int):
             noms[e['id']] = e.get('original', '') if original else (P.traduction(e) or e.get('original', ''))
     for e in data.get('choix', []):
-        if e.get('id') == 'deux_points':
+        if T.id_choix(e.get('id')) == 'Colon':
             deux_points = e.get('original', ': ') if original else (P.traduction(e) or e.get('original', ': '))
     return noms, deux_points
 

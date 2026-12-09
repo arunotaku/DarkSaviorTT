@@ -299,10 +299,16 @@ ANCIEN_JSON_MISC = 'menus.json'          # name used until v0.16
 # Choices under a dialogue ("Yes" / "No") and ":" after the name of the speaker: 3 texts
 # of PROGRAM.004 at 0x25618, 16-bit characters (dialogue font), end 0xFFFF, each designated
 # by a pointer in the code. 20 bytes in place; if longer, they move to the end of the banks.
-CHOIX = [('oui', 0x25618, 0x2C10, 'Choice under a dialogue (e.g. sending the report)'),
-         ('non', 0x25620, 0x2C18, 'Choice under a dialogue'),
-         ('deux_points', 0x25626, 0x26FC, 'After the name of the speaker ("Kaiser:"). '
-                                          'In French: ":" with a space before')]
+CHOIX = [('Yes', 0x25618, 0x2C10, 'Choice under a dialogue (e.g. sending the report)'),
+         ('No', 0x25620, 0x2C18, 'Choice under a dialogue'),
+         ('Colon', 0x25626, 0x26FC, 'After the name of the speaker ("Kaiser:"). '
+                                    'In French: ":" with a space before')]
+ANCIENS_IDS_CHOIX = {'oui': 'Yes', 'non': 'No', 'deux_points': 'Colon'}   # old ids, still read
+
+
+def id_choix(cid):
+    """Id of a choice of misc.json, old ids (oui / non / deux_points) read as the current ones."""
+    return ANCIENS_IDS_CHOIX.get(cid, cid)
 
 
 def choix_lire(data, off):
@@ -419,7 +425,7 @@ class Misc(SourceTexte):
         if os.path.exists(path):
             data = P.lire_json(path)
             if 'choix' in data:
-                old_choix = {e['id']: e for e in P.entrees(data, 'choix', self.json)}
+                old_choix = {id_choix(e['id']): e for e in P.entrees(data, 'choix', self.json)}
         choix = []
         for (cid, _, _, note), codes in zip(CHOIX, self.choix_orig):
             orig = S.codes_vers_texte(bytes(codes))
@@ -457,10 +463,11 @@ class Misc(SourceTexte):
             t = P.traduction(e)
             if t is None:
                 continue
-            if e['id'] not in ids:
+            cid = id_choix(e['id'])
+            if cid not in ids:
                 raise Erreur(f'{nom}: unknown choice "{e["id"]}" (expected: {", ".join(ids)})')
             try:
-                self.choix[ids.index(e['id'])] = choix_depuis_texte(t); n += 1
+                self.choix[ids.index(cid)] = choix_depuis_texte(t); n += 1
             except ValueError as ex:
                 journal.attention(f'{nom} choice "{e["id"]}": {ex} — text left in English')
         journal.ok(f'{n} choices translated (Yes / No / ":")')
