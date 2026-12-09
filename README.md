@@ -1,4 +1,4 @@
-# DS Trad 1.1.9: Dark Savior translation tool
+# DS Trad 1.1.10: Dark Savior translation tool
 
 DS Trad translates **Dark Savior** (Sega Saturn, USA or Europe disc): dialogues, menus, names, Sound Test, hidden mini-game, end credits, and the texts drawn as images (title screen, intro, legend, fights, Game Over, notebook...). It writes a translated disc image, and can also make an xdelta patch.
 
