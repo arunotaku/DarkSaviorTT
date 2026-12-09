@@ -8,7 +8,4 @@
 !/python/
 /python/*
 !/python/*.py
-!/docs/
-/docs/*
-!/docs/*.md
 __pycache__/
